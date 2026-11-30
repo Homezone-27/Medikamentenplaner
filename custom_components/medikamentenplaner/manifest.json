@@ -1,6 +1,9 @@
 {
   "domain": "medikamentenplaner",
   "name": "Medikamentenplaner",
+  "categories": [
+    "health_wellbeing"
+  ],
   "codeowners": [
     "@Homezone-27"
   ],
