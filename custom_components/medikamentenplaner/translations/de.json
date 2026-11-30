@@ -1,0 +1,297 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Person anlegen",
+        "description": "⚠️ **Haftungsausschluss:** Für die Einnahme von Medikamenten, die Dosierung, Erinnerungen, Benachrichtigungen, Bestands- und Reichweitenberechnung, Nachbestell-Hinweise, den Medikationsplan (PDF/E-Mail) und alle weiteren Funktionen wird **keinerlei Haftung** übernommen. **Jeder Nutzer ist für die richtige und rechtzeitige Einnahme seiner Medikamente und die Richtigkeit der eingetragenen Daten selbst verantwortlich.** Diese Integration ist kein Medizinprodukt und ersetzt keinen ärztlichen oder pharmazeutischen Rat; Erinnerungen können ausbleiben oder verspätet ankommen. Maßgeblich ist immer der Plan von Arzt oder Apotheke.\n\nJede Person bekommt einen eigenen Eintrag mit bis zu 10 Medikamenten, eigenen Einnahmezeiten, Erinnerungen und eigenem E-Mail-Versand. Weitere Personen fügst du später über „Eintrag hinzufügen“ hinzu.",
+        "data": {
+          "person_name": "Name der Person",
+          "geburtsdatum": "Geburtsdatum (optional)",
+          "import_helfer": "Medikamente, Bestände und Erinnerungszeiten aus den bisherigen Helfern (med_1 … med_6) übernehmen",
+          "haftung": "Ich habe den Haftungsausschluss gelesen und akzeptiere ihn – ich bin für meine Medikamenteneinnahme selbst verantwortlich."
+        },
+        "data_description": {
+          "geburtsdatum": "Format TT.MM.JJJJ, z. B. 01.01.1970. Steht im Medikationsplan (PDF)."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Bitte einen Namen eingeben.",
+      "haftung_required": "Bitte den Haftungsausschluss bestätigen, um fortzufahren.",
+      "invalid_date": "Bitte das Datum als TT.MM.JJJJ eingeben, z. B. 01.01.1970."
+    },
+    "abort": {
+      "already_configured": "Diese Person ist bereits angelegt."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Medikamentenplaner",
+        "description": "⚠️ Keine Haftung für Einnahme, Erinnerungen und Benachrichtigungen – jeder ist selbst verantwortlich.\n\nBereich wählen. Jede Änderung wird sofort gespeichert, sobald du im jeweiligen Formular auf „Absenden“/„OK“ klickst.",
+        "menu_options": {
+          "medikamente": "💊 Medikamente (bis zu 10)",
+          "zeiten": "🕗 Einnahme- und Erinnerungszeiten",
+          "benachrichtigung": "🔔 Erinnerungen & Benachrichtigungen",
+          "email": "✉️ E-Mail-Versand (eigene SMTP-Daten)",
+          "person": "👤 Person",
+          "speichern": "✅ Fertig – schließen"
+        }
+      },
+      "person": {
+        "title": "Person",
+        "data": {
+          "person_name": "Name",
+          "geburtsdatum": "Geburtsdatum (optional)"
+        },
+        "data_description": {
+          "geburtsdatum": "Format TT.MM.JJJJ, z. B. 01.01.1970. Steht im Medikationsplan (PDF)."
+        }
+      },
+      "medikamente": {
+        "title": "Medikamente",
+        "description": "Platz wählen und OK klicken, um ein Medikament anzulegen, zu ändern oder zu entfernen. Jedes Medikament wird beim Absenden sofort gespeichert. In Klammern: Morgens - Mittags - Abends - Zur Nacht.",
+        "data": {
+          "platz": "Platz"
+        }
+      },
+      "medikament": {
+        "title": "Medikament auf Platz {platz}",
+        "description": "Dosis je Einnahmezeit in der gewählten Einheit (0,25 = ¼, 0,5 = ½). 0 = keine Einnahme zu dieser Zeit.",
+        "data": {
+          "name": "Name des Medikaments",
+          "staerke": "Stärke (z. B. 5 mg)",
+          "einheit": "Einheit",
+          "morgens": "Morgens",
+          "mittags": "Mittags",
+          "abends": "Abends",
+          "nachts": "Zur Nacht",
+          "wochentage": "Einnahmetage",
+          "hinweis": "Hinweis (z. B. nach dem Essen)",
+          "bestand": "Bestand jetzt setzen (leer = unverändert)",
+          "packungsgroesse": "Packungsgröße (für den Knopf „Packung auffüllen“, 0 = aus)",
+          "warnschwelle": "Nachbestell-Warnung, wenn Reichweite unter (0 = aus)",
+          "entfernen": "Diesen Platz leeren"
+        }
+      },
+      "zeiten": {
+        "title": "Einnahme- und Erinnerungszeiten",
+        "description": "„Fällig ab“ = ab wann eine Dosis abgehakt werden kann. „Erinnerung“ = Zeitpunkt der Benachrichtigung; danach gilt die Dosis als überfällig. Um den Tagesbeginn werden alle Haken zurückgesetzt.",
+        "data": {
+          "tagesbeginn": "Tagesbeginn (Zurücksetzen)",
+          "morgens_ab": "Morgens fällig ab",
+          "morgens_erinnerung": "Morgens Erinnerung",
+          "mittags_ab": "Mittags fällig ab",
+          "mittags_erinnerung": "Mittags Erinnerung",
+          "abends_ab": "Abends fällig ab",
+          "abends_erinnerung": "Abends Erinnerung",
+          "nachts_ab": "Zur Nacht fällig ab",
+          "nachts_erinnerung": "Zur Nacht Erinnerung"
+        }
+      },
+      "benachrichtigung": {
+        "title": "Erinnerungen & Benachrichtigungen",
+        "description": "Beliebig kombinierbar. Companion-App-Dienste (notify.mobile_app_…) bekommen Knöpfe „Genommen“/„Ausgelassen“; die Nachricht verschwindet nach dem Abhaken automatisch.",
+        "data": {
+          "kanal_dashboard": "Meldung im Dashboard (Benachrichtigungen in der Seitenleiste)",
+          "notify_dienste": "Benachrichtigungsdienste (App, Telegram, Alexa …)",
+          "sammelnachricht": "Eine Sammelnachricht pro Einnahmezeit statt einer je Medikament",
+          "notify_entitaeten": "Benachrichtigungs-Entitäten (z. B. Tablet-Overlay)",
+          "overlay_aktualisieren": "Entitäten nach dem Abhaken aktualisieren (leere Nachricht blendet ein Overlay aus)",
+          "kanal_email": "Erinnerung und Nachbestell-Warnung auch per E-Mail",
+          "wiederholung_minuten": "Erinnerung wiederholen alle (0 = aus)",
+          "max_wiederholungen": "Höchstens so viele Wiederholungen",
+          "nachbestellung_melden": "Täglich melden, wenn ein Medikament nachbestellt werden muss",
+          "nachbestell_uhrzeit": "Uhrzeit der Nachbestell-Meldung"
+        }
+      },
+      "email": {
+        "title": "E-Mail-Versand",
+        "description": "Eigene SMTP-Zugangsdaten nur für diese Person. Beim Speichern wird die Anmeldung geprüft. Passwort: {passwort} – leer lassen, um es nicht zu ändern. Mehrere Empfänger mit Komma trennen.",
+        "data": {
+          "email_aktiv": "E-Mail-Versand aktivieren",
+          "smtp_server": "SMTP-Server (z. B. smtp.gmail.com)",
+          "smtp_port": "Port",
+          "smtp_verschluesselung": "Verschlüsselung",
+          "smtp_benutzer": "Benutzername",
+          "smtp_passwort": "Passwort / App-Passwort",
+          "absender": "Absender-Adresse",
+          "absender_name": "Absender-Name",
+          "antwort_an": "Antworten an (optional)",
+          "empfaenger_plan": "Standard-Empfänger für den Medikationsplan",
+          "empfaenger_erinnerung": "Empfänger für Erinnerungen (leer = wie Plan)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Bitte einen Namen eingeben.",
+      "dose_required": "Mindestens eine Einnahmezeit braucht eine Dosis größer 0.",
+      "weekday_required": "Mindestens einen Tag auswählen.",
+      "server_required": "Bitte einen SMTP-Server angeben.",
+      "sender_required": "Bitte eine Absender-Adresse angeben.",
+      "cannot_connect": "Verbindung zum SMTP-Server fehlgeschlagen (Server, Port, Verschlüsselung prüfen).",
+      "invalid_auth": "Anmeldung abgelehnt (Benutzername/Passwort prüfen, ggf. App-Passwort verwenden).",
+      "send_failed": "Senden fehlgeschlagen.",
+      "invalid_date": "Bitte das Datum als TT.MM.JJJJ eingeben, z. B. 01.01.1970."
+    }
+  },
+  "selector": {
+    "zeit_auto": {
+      "options": {
+        "auto": "Automatisch (fällige Dosis)",
+        "morgens": "Morgens",
+        "mittags": "Mittags",
+        "abends": "Abends",
+        "nachts": "Zur Nacht"
+      }
+    },
+    "zeit": {
+      "options": {
+        "morgens": "Morgens",
+        "mittags": "Mittags",
+        "abends": "Abends",
+        "nachts": "Zur Nacht"
+      }
+    },
+    "modus": {
+      "options": {
+        "genommen": "Genommen (Bestand verringern)",
+        "ausgelassen": "Ausgelassen (Bestand bleibt)"
+      }
+    }
+  },
+  "services": {
+    "einnehmen": {
+      "name": "Dosis abhaken",
+      "description": "Hakt eine Dosis eines Medikaments ab. Ohne Zeit wird die älteste offene, fällige Dosis gewählt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Eintrag des Medikamentenplaners."
+        },
+        "platz": {
+          "name": "Platz",
+          "description": "Medikamenten-Platz 1–10."
+        },
+        "zeit": {
+          "name": "Einnahmezeit",
+          "description": "Welche Dosis abgehakt wird."
+        },
+        "modus": {
+          "name": "Modus",
+          "description": "Genommen verringert den Bestand, ausgelassen nicht."
+        }
+      }
+    },
+    "alle_einnehmen": {
+      "name": "Alle fälligen Dosen abhaken",
+      "description": "Hakt alle offenen, fälligen Dosen einer Person ab (optional nur einer Einnahmezeit).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Eintrag des Medikamentenplaners."
+        },
+        "zeit": {
+          "name": "Einnahmezeit",
+          "description": "Automatisch = alle fälligen."
+        },
+        "modus": {
+          "name": "Modus",
+          "description": "Genommen verringert den Bestand, ausgelassen nicht."
+        }
+      }
+    },
+    "rueckgaengig": {
+      "name": "Abhaken rückgängig machen",
+      "description": "Setzt eine abgehakte Dosis wieder auf offen und bucht den Bestand zurück.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Eintrag des Medikamentenplaners."
+        },
+        "platz": {
+          "name": "Platz",
+          "description": "Medikamenten-Platz 1–10."
+        },
+        "zeit": {
+          "name": "Einnahmezeit",
+          "description": "Welche Dosis zurückgesetzt wird."
+        }
+      }
+    },
+    "bestand_setzen": {
+      "name": "Bestand setzen",
+      "description": "Setzt den Bestand eines Medikaments auf einen festen Wert.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Eintrag des Medikamentenplaners."
+        },
+        "platz": {
+          "name": "Platz",
+          "description": "Medikamenten-Platz 1–10."
+        },
+        "wert": {
+          "name": "Bestand",
+          "description": "Neuer Bestand."
+        }
+      }
+    },
+    "auffuellen": {
+      "name": "Bestand auffüllen",
+      "description": "Erhöht den Bestand. Ohne Menge wird die hinterlegte Packungsgröße addiert.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Eintrag des Medikamentenplaners."
+        },
+        "platz": {
+          "name": "Platz",
+          "description": "Medikamenten-Platz 1–10."
+        },
+        "menge": {
+          "name": "Menge",
+          "description": "Hinzuzufügende Menge (leer = Packungsgröße)."
+        }
+      }
+    },
+    "plan_senden": {
+      "name": "Medikationsplan per E-Mail senden",
+      "description": "Sendet den Plan als PDF mit den SMTP-Einstellungen dieser Person.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Eintrag des Medikamentenplaners."
+        },
+        "empfaenger": {
+          "name": "Empfänger",
+          "description": "Leer = Plan-Empfänger bzw. Standard-Empfänger."
+        }
+      }
+    },
+    "erinnerung_senden": {
+      "name": "Erinnerung jetzt senden",
+      "description": "Sendet sofort die Erinnerung für offene Dosen einer Einnahmezeit (zum Testen).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Eintrag des Medikamentenplaners."
+        },
+        "zeit": {
+          "name": "Einnahmezeit",
+          "description": "Für welche Einnahmezeit."
+        }
+      }
+    },
+    "bestand_pruefen": {
+      "name": "Bestand prüfen",
+      "description": "Prüft sofort die Reichweite und sendet ggf. die Nachbestell-Meldung.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Eintrag des Medikamentenplaners."
+        }
+      }
+    }
+  }
+}

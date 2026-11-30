@@ -1,0 +1,297 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add person",
+        "description": "⚠️ **Disclaimer:** **No liability whatsoever** is accepted for taking medication, dosing, reminders, notifications, stock and supply calculation, reorder hints, the medication plan (PDF/e-mail) or any other function. **Every user is solely responsible for taking their medication correctly and on time and for the accuracy of the entered data.** This integration is not a medical device and does not replace medical or pharmaceutical advice; reminders may fail or arrive late. The plan from your doctor or pharmacy always takes precedence.\n\nEach person gets their own entry with up to 10 medications, own intake times, reminders and own e-mail settings. Add more people later via “Add entry”.",
+        "data": {
+          "person_name": "Name of the person",
+          "geburtsdatum": "Date of birth (optional)",
+          "import_helfer": "Import medications, stock and reminder times from the existing helpers (med_1 … med_6)",
+          "haftung": "I have read and accept the disclaimer – I am solely responsible for taking my medication."
+        },
+        "data_description": {
+          "geburtsdatum": "Format DD.MM.YYYY, e.g. 01.01.1970. Shown on the medication plan (PDF)."
+        }
+      }
+    },
+    "error": {
+      "name_required": "Please enter a name.",
+      "haftung_required": "Please accept the disclaimer to continue.",
+      "invalid_date": "Please enter the date as DD.MM.YYYY, e.g. 01.01.1970."
+    },
+    "abort": {
+      "already_configured": "This person already exists."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Medication planner",
+        "description": "⚠️ No liability for intake, reminders or notifications – everyone is responsible themselves.\n\nChoose a section. Every change is saved immediately when you submit the respective form.",
+        "menu_options": {
+          "medikamente": "💊 Medications (up to 10)",
+          "zeiten": "🕗 Intake and reminder times",
+          "benachrichtigung": "🔔 Reminders & notifications",
+          "email": "✉️ E-mail (own SMTP settings)",
+          "person": "👤 Person",
+          "speichern": "✅ Done – close"
+        }
+      },
+      "person": {
+        "title": "Person",
+        "data": {
+          "person_name": "Name",
+          "geburtsdatum": "Date of birth (optional)"
+        },
+        "data_description": {
+          "geburtsdatum": "Format DD.MM.YYYY, e.g. 01.01.1970. Shown on the medication plan (PDF)."
+        }
+      },
+      "medikamente": {
+        "title": "Medications",
+        "description": "Pick a slot and press OK to add, change or remove a medication. Each medication is saved immediately on submit. In brackets: morning - noon - evening - night.",
+        "data": {
+          "platz": "Slot"
+        }
+      },
+      "medikament": {
+        "title": "Medication in slot {platz}",
+        "description": "Dose per intake time in the chosen unit (0.25 = ¼, 0.5 = ½). 0 = no intake at that time.",
+        "data": {
+          "name": "Medication name",
+          "staerke": "Strength (e.g. 5 mg)",
+          "einheit": "Unit",
+          "morgens": "Morning",
+          "mittags": "Noon",
+          "abends": "Evening",
+          "nachts": "Night",
+          "wochentage": "Intake days",
+          "hinweis": "Note (e.g. after meals)",
+          "bestand": "Set stock now (empty = unchanged)",
+          "packungsgroesse": "Pack size (for the “refill pack” button, 0 = off)",
+          "warnschwelle": "Reorder warning when supply below (0 = off)",
+          "entfernen": "Clear this slot"
+        }
+      },
+      "zeiten": {
+        "title": "Intake and reminder times",
+        "description": "“Due from” = from when a dose can be checked off. “Reminder” = notification time; afterwards the dose is overdue. All checks are reset at the start of the day.",
+        "data": {
+          "tagesbeginn": "Start of day (reset)",
+          "morgens_ab": "Morning due from",
+          "morgens_erinnerung": "Morning reminder",
+          "mittags_ab": "Noon due from",
+          "mittags_erinnerung": "Noon reminder",
+          "abends_ab": "Evening due from",
+          "abends_erinnerung": "Evening reminder",
+          "nachts_ab": "Night due from",
+          "nachts_erinnerung": "Night reminder"
+        }
+      },
+      "benachrichtigung": {
+        "title": "Reminders & notifications",
+        "description": "Combine freely. Companion app services (notify.mobile_app_…) get “Taken”/“Skipped” buttons; the notification is cleared automatically once checked off.",
+        "data": {
+          "kanal_dashboard": "Dashboard message (sidebar notifications)",
+          "notify_dienste": "Notify services (app, Telegram, Alexa …)",
+          "sammelnachricht": "One summary message per intake time instead of one per medication",
+          "notify_entitaeten": "Notify entities (e.g. tablet overlay)",
+          "overlay_aktualisieren": "Update entities after check-off (empty message hides an overlay)",
+          "kanal_email": "Also send reminders and reorder warnings by e-mail",
+          "wiederholung_minuten": "Repeat reminder every (0 = off)",
+          "max_wiederholungen": "Maximum number of repeats",
+          "nachbestellung_melden": "Report daily when a medication needs reordering",
+          "nachbestell_uhrzeit": "Time of the reorder report"
+        }
+      },
+      "email": {
+        "title": "E-mail",
+        "description": "Own SMTP credentials for this person only. The login is tested on submit. Password: {passwort} – leave empty to keep it. Separate several recipients with commas.",
+        "data": {
+          "email_aktiv": "Enable e-mail",
+          "smtp_server": "SMTP server (e.g. smtp.gmail.com)",
+          "smtp_port": "Port",
+          "smtp_verschluesselung": "Encryption",
+          "smtp_benutzer": "Username",
+          "smtp_passwort": "Password / app password",
+          "absender": "Sender address",
+          "absender_name": "Sender name",
+          "antwort_an": "Reply-to (optional)",
+          "empfaenger_plan": "Default recipient for the medication plan",
+          "empfaenger_erinnerung": "Recipient for reminders (empty = same as plan)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Please enter a name.",
+      "dose_required": "At least one intake time needs a dose above 0.",
+      "weekday_required": "Select at least one day.",
+      "server_required": "Please enter an SMTP server.",
+      "sender_required": "Please enter a sender address.",
+      "cannot_connect": "Could not connect to the SMTP server (check server, port, encryption).",
+      "invalid_auth": "Login rejected (check username/password, maybe use an app password).",
+      "send_failed": "Sending failed.",
+      "invalid_date": "Please enter the date as DD.MM.YYYY, e.g. 01.01.1970."
+    }
+  },
+  "selector": {
+    "zeit_auto": {
+      "options": {
+        "auto": "Automatic (due dose)",
+        "morgens": "Morning",
+        "mittags": "Noon",
+        "abends": "Evening",
+        "nachts": "Night"
+      }
+    },
+    "zeit": {
+      "options": {
+        "morgens": "Morning",
+        "mittags": "Noon",
+        "abends": "Evening",
+        "nachts": "Night"
+      }
+    },
+    "modus": {
+      "options": {
+        "genommen": "Taken (reduce stock)",
+        "ausgelassen": "Skipped (keep stock)"
+      }
+    }
+  },
+  "services": {
+    "einnehmen": {
+      "name": "Check off dose",
+      "description": "Checks off a dose. Without a time the oldest open, due dose is used.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Medication planner entry."
+        },
+        "platz": {
+          "name": "Slot",
+          "description": "Medication slot 1–10."
+        },
+        "zeit": {
+          "name": "Intake time",
+          "description": "Which dose to check off."
+        },
+        "modus": {
+          "name": "Mode",
+          "description": "Taken reduces stock, skipped does not."
+        }
+      }
+    },
+    "alle_einnehmen": {
+      "name": "Check off all due doses",
+      "description": "Checks off all open, due doses of a person (optionally of one intake time).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Medication planner entry."
+        },
+        "zeit": {
+          "name": "Intake time",
+          "description": "Automatic = all due."
+        },
+        "modus": {
+          "name": "Mode",
+          "description": "Taken reduces stock, skipped does not."
+        }
+      }
+    },
+    "rueckgaengig": {
+      "name": "Undo check-off",
+      "description": "Sets a checked dose back to open and restores the stock.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Medication planner entry."
+        },
+        "platz": {
+          "name": "Slot",
+          "description": "Medication slot 1–10."
+        },
+        "zeit": {
+          "name": "Intake time",
+          "description": "Which dose to reset."
+        }
+      }
+    },
+    "bestand_setzen": {
+      "name": "Set stock",
+      "description": "Sets the stock of a medication.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Medication planner entry."
+        },
+        "platz": {
+          "name": "Slot",
+          "description": "Medication slot 1–10."
+        },
+        "wert": {
+          "name": "Stock",
+          "description": "New stock."
+        }
+      }
+    },
+    "auffuellen": {
+      "name": "Refill stock",
+      "description": "Increases the stock. Without an amount the pack size is added.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Medication planner entry."
+        },
+        "platz": {
+          "name": "Slot",
+          "description": "Medication slot 1–10."
+        },
+        "menge": {
+          "name": "Amount",
+          "description": "Amount to add (empty = pack size)."
+        }
+      }
+    },
+    "plan_senden": {
+      "name": "Send medication plan by e-mail",
+      "description": "Sends the plan as PDF using this person's SMTP settings.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Medication planner entry."
+        },
+        "empfaenger": {
+          "name": "Recipient",
+          "description": "Empty = plan recipient or default recipient."
+        }
+      }
+    },
+    "erinnerung_senden": {
+      "name": "Send reminder now",
+      "description": "Immediately sends the reminder for open doses of an intake time (for testing).",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Medication planner entry."
+        },
+        "zeit": {
+          "name": "Intake time",
+          "description": "Which intake time."
+        }
+      }
+    },
+    "bestand_pruefen": {
+      "name": "Check stock",
+      "description": "Checks the supply now and sends the reorder report if needed.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Medication planner entry."
+        }
+      }
+    }
+  }
+}

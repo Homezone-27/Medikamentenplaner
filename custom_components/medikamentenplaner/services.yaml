@@ -1,0 +1,140 @@
+einnehmen:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: medikamentenplaner
+    platz:
+      required: true
+      example: 1
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+    zeit:
+      default: auto
+      selector:
+        select:
+          translation_key: zeit_auto
+          options: [auto, morgens, mittags, abends, nachts]
+    modus:
+      default: genommen
+      selector:
+        select:
+          translation_key: modus
+          options: [genommen, ausgelassen]
+alle_einnehmen:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: medikamentenplaner
+    zeit:
+      default: auto
+      selector:
+        select:
+          translation_key: zeit_auto
+          options: [auto, morgens, mittags, abends, nachts]
+    modus:
+      default: genommen
+      selector:
+        select:
+          translation_key: modus
+          options: [genommen, ausgelassen]
+rueckgaengig:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: medikamentenplaner
+    platz:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+    zeit:
+      required: true
+      selector:
+        select:
+          translation_key: zeit
+          options: [morgens, mittags, abends, nachts]
+bestand_setzen:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: medikamentenplaner
+    platz:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+    wert:
+      required: true
+      selector:
+        number:
+          min: 0
+          max: 9999
+          step: 0.25
+          mode: box
+auffuellen:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: medikamentenplaner
+    platz:
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 10
+          mode: box
+    menge:
+      selector:
+        number:
+          min: 0
+          max: 1000
+          step: 0.25
+          mode: box
+plan_senden:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: medikamentenplaner
+    empfaenger:
+      example: praxis@example.de
+      selector:
+        text:
+erinnerung_senden:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: medikamentenplaner
+    zeit:
+      required: true
+      selector:
+        select:
+          translation_key: zeit
+          options: [morgens, mittags, abends, nachts]
+bestand_pruefen:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: medikamentenplaner

@@ -1,0 +1,12 @@
+{
+  "services": {
+    "einnehmen": { "service": "mdi:pill" },
+    "alle_einnehmen": { "service": "mdi:check-all" },
+    "rueckgaengig": { "service": "mdi:undo" },
+    "bestand_setzen": { "service": "mdi:package-variant-closed" },
+    "auffuellen": { "service": "mdi:package-variant-plus" },
+    "plan_senden": { "service": "mdi:file-send-outline" },
+    "erinnerung_senden": { "service": "mdi:bell-ring-outline" },
+    "bestand_pruefen": { "service": "mdi:cart-arrow-down" }
+  }
+}

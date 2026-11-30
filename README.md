@@ -1,0 +1,131 @@
+<p align="center"><img src="icon.png" width="128" alt="Medikamentenplaner"></p>
+
+# Medikamentenplaner für Home Assistant
+
+> ## ⚠️ Haftungsausschluss
+>
+> **Für die Einnahme von Medikamenten, die Dosierung, die Erinnerungen und Benachrichtigungen, die Bestands- und Reichweitenberechnung, die Nachbestell-Hinweise, den Medikationsplan (PDF/E-Mail) sowie für alle weiteren Funktionen dieser Integration wird keinerlei Haftung übernommen. Jeder Nutzer ist für die richtige und rechtzeitige Einnahme seiner Medikamente und für die Richtigkeit aller eingetragenen Daten selbst verantwortlich.**
+>
+> **Diese Integration ist kein Medizinprodukt und ersetzt weder ärztlichen noch pharmazeutischen Rat. Erinnerungen können ausbleiben, verspätet ankommen oder fehlerhaft sein (z. B. bei Ausfall von Home Assistant, Netzwerk, App oder E-Mail-Server). Maßgeblich ist immer der Medikationsplan von Arzt oder Apotheke.**
+>
+> **Mit der Installation und Nutzung erklärst du dich damit einverstanden.**
+
+Medikamentenplan pro Person mit bis zu **10 Medikamenten**: Einnahme abhaken, Bestand und Reichweite, Erinnerungen über beliebige Kanäle und Versand des Medikationsplans als PDF über **eigene SMTP-Zugangsdaten je Person**. Dazu gehört eine Dashboard-Karte, die du auf jedes Dashboard legen kannst.
+
+## Installation
+
+**Manuell:** Kopiere den Ordner `custom_components/medikamentenplaner` nach `/config/custom_components/` (z. B. über Samba oder den File Editor) und starte Home Assistant neu.
+
+**Marketplace / HACS:** In Home Assistant unter **Einstellungen → Marketplace** das Repository `https://github.com/Homezone-27/Medikamentenplaner` hinzufügen (bzw. in HACS als benutzerdefiniertes Repository, Typ: Integration) und installieren.
+
+> **Wichtig: Nach dem Kopieren (und nach jedem Update) Home Assistant neu starten** – z. B. **Einstellungen → System → Neu starten** oder per SSH `ha core restart`. Ohne Neustart wird die Integration nicht gefunden.
+
+Danach: **Einstellungen → Geräte & Dienste → Integration hinzufügen → „Medikamentenplaner“**. Beim Anlegen jeder Person wird der Haftungsausschluss angezeigt und muss per Haken bestätigt werden, sonst lässt sich die Person nicht anlegen.
+
+## Personen
+
+**Jede Person ist ein eigener Eintrag derselben Integration.** Du installierst sie also nur einmal und legst weitere Personen über „Eintrag hinzufügen“ an. Jede Person hat ihre eigenen Medikamente, Zeiten, Erinnerungskanäle und E-Mail-Einstellungen. Eine Person kann man entfernen, ohne die anderen zu berühren.
+
+Bei der ersten Person kannst du die bisherigen Helfer (`input_text.med_1_name` … `med_6`, Bestände und Erinnerungszeiten) automatisch übernehmen.
+
+<p align="center"><img src="docs/screenshots/01_einrichtung.png" width="380" alt="Person anlegen mit Haftungsausschluss"></p>
+
+## Einstellungen (Eintrag → Konfigurieren)
+
+| Bereich | Inhalt |
+|---|---|
+| 💊 Medikamente | 10 Plätze: Name, Stärke, Einheit, Dosis morgens/mittags/abends/zur Nacht (¼-Schritte), Einnahmetage, Hinweis, Bestand, Packungsgröße, Nachbestell-Schwelle |
+| 🕗 Zeiten | Tagesbeginn (Zurücksetzen), je Einnahmezeit „fällig ab“ und „Erinnerung“ |
+| 🔔 Benachrichtigung | Dashboard-Meldung, beliebige `notify`-Dienste (Companion-App mit Knöpfen *Genommen/Ausgelassen*), `notify`-Entitäten (z. B. Tablet-Overlay), E-Mail, Wiederholung, Nachbestell-Meldung |
+| ✉️ E-Mail | SMTP-Server, Port, Verschlüsselung, Zugangsdaten, Absender, Antwort-an, Empfänger für Plan und Erinnerungen. Die Anmeldung wird beim Speichern geprüft. |
+| 👤 Person | Name, Geburtsdatum (steht im PDF) |
+
+Die Änderungen werden erst mit **„Speichern und schließen“** übernommen.
+
+<table>
+<tr>
+<td align="center"><img src="docs/screenshots/02_menue.png" width="300" alt="Einstellungsmenü"><br><sub>Einstellungsmenü</sub></td>
+<td align="center"><img src="docs/screenshots/03_medikamente.png" width="300" alt="Platzliste der Medikamente"><br><sub>Platzliste – belegte Plätze mit Dosis</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/04_medikament.png" width="300" alt="Medikament anlegen, oben"><br><sub>Medikament anlegen (Name, Stärke, Dosen)</sub></td>
+<td align="center"><img src="docs/screenshots/05_medikament_2.png" width="300" alt="Medikament anlegen, unten"><br><sub>Einnahmetage, Hinweis, Bestand, Packung</sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/screenshots/06_benachrichtigung.png" width="300" alt="Erinnerungen und Benachrichtigungen"><br><sub>Erinnerungen &amp; Benachrichtigungen</sub></td>
+<td align="center"><img src="docs/screenshots/07_email.png" width="300" alt="E-Mail-Versand"><br><sub>Eigene SMTP-Daten je Person</sub></td>
+</tr>
+</table>
+
+## Entitäten je Person
+
+- `sensor.medikamente_<person>_ubersicht`: Anzahl offener Dosen. In den Attributen steht der komplette Plan, aus dem die Karte liest.
+- `sensor.…_nachste_einnahme`, `binary_sensor.…_uberfallig`, `binary_sensor.…_nachbestellen`
+- Je Medikament: `sensor.…_<name>_status`, `sensor.…_<name>_reichweite`, `number.…_<name>_bestand`, `button.…_<name>_einnehmen`, ggf. `button.…_<name>_packung_auffullen`
+- Mit E-Mail: `button.…_plan_per_e_mail_senden` und `text.…_plan_empfanger`
+
+## Dashboard-Karten
+
+Die Karten werden automatisch geladen. Auf einem beliebigen Dashboard: **Karte hinzufügen → „Medikamentenplaner“ suchen**, dann die Person wählen. Es gibt eine Gesamtkarte und jeden Teil auch als **eigene Karte**. So kannst du die Teile frei auf verschiedene Dashboards verteilen, z. B. „Offene Einnahmen“ aufs Küchen-Tablet und „Auffüllen“ ins Health-Dashboard.
+
+| Karte in der Auswahl | Typ | Inhalt |
+|---|---|---|
+| Medikamentenplaner | `custom:medikamentenplaner-card` | Alles in einer Karte, Ansichten frei wählbar |
+| … – Medikamentenplan | `custom:medikamentenplaner-plan-card` | Tabelle; Feld antippen → Genommen / Ausgelassen / Rückgängig |
+| … – Offene Einnahmen | `custom:medikamentenplaner-einnahme-card` | Nur fällige Dosen mit großen Knöpfen |
+| … – Bestand & Reichweite | `custom:medikamentenplaner-bestand-card` | Bestand, pro Tag, Reichweite, leer am |
+| … – Medikamente auffüllen | `custom:medikamentenplaner-auffuellen-card` | −/+, Wert eingeben, +Packung |
+| … – Plan per E-Mail | `custom:medikamentenplaner-email-card` | Medikationsplan als PDF senden |
+
+<p align="center"><img src="docs/screenshots/08_kartenauswahl.png" width="560" alt="Kartenauswahl mit allen Medikamentenplaner-Karten"><br><sub>Alle Karten in der Kartenauswahl</sub></p>
+
+<p align="center"><img src="docs/screenshots/09_karteneditor.png" width="560" alt="Karteneditor mit Vorschau"><br><sub>Karteneditor mit Vorschau</sub></p>
+
+<p align="center"><img src="docs/screenshots/karten.png" width="420" alt="Die einzelnen Karten des Medikamentenplaners (Beispieldaten)"><br><sub>Die Einzelkarten</sub></p>
+
+Alle Karten haben dieselben Optionen: **Person**, **Titel** (optional) und **Kopfzeile anzeigen** (aus = nur der Inhalt, z. B. in Stacks). Die Gesamtkarte hat zusätzlich **Anzeigen**.
+
+```yaml
+# Einzelkarte
+type: custom:medikamentenplaner-einnahme-card
+config_entry: <im Editor wählen>
+titel: Tabletten Max        # optional
+kopfzeile: true             # optional
+
+# Gesamtkarte
+type: custom:medikamentenplaner-card
+config_entry: <im Editor wählen>
+ansichten: [plan, einnahme, bestand, auffuellen, email]
+```
+
+### Karte wird nicht gefunden?
+
+- **Nach dem Neustart den Browser neu laden mit Strg+F5** (bzw. in der App: Einstellungen der Companion-App → „Frontend-Cache leeren“). Die Karte wird beim Start von Home Assistant geladen; der Browser hält sonst noch die alte Version.
+- **Nicht mit der „Mediensteuerung“-Karte verwechseln!** Beim Suchen nach „Medi…“ steht die eingebaute Mediensteuerung (für Lautsprecher/Fernseher) oft ganz oben. Sie meldet dann „Specify an entity from within the media_player domain“. Die richtigen Karten beginnen mit **„Medikamentenplaner“** und stehen unter „Benutzerdefiniert“.
+- Es muss mindestens **eine Person angelegt** sein, sonst zeigt die Karte „Person nicht gefunden“.
+- Notfalls die Karte im **Code-Editor** einfügen und danach im visuellen Editor die Person wählen:
+
+```yaml
+type: custom:medikamentenplaner-card
+ansichten: [plan, einnahme, bestand]
+```
+
+## Dienste
+
+`medikamentenplaner.einnehmen`, `alle_einnehmen`, `rueckgaengig`, `bestand_setzen`, `auffuellen`, `plan_senden`, `erinnerung_senden` (zum Testen), `bestand_pruefen`. Jeder Dienst braucht `config_entry_id`, also die Person.
+
+**Ereignisse für eigene Automationen:** `medikamentenplaner_erinnerung` und `medikamentenplaner_einnahme`.
+
+## Hinweise
+
+- Alle Screenshots zeigen eine Demo-Person mit Beispieldaten.
+
+- Das Icon liegt in `custom_components/medikamentenplaner/brand/` und wird ab Home Assistant 2026.3 automatisch angezeigt.
+
+- Bestände und Abhak-Status liegen in `.storage/medikamentenplaner.<eintrag>` und sind damit im HA-Backup enthalten.
+- Das PDF wird ohne Zusatzbibliotheken erzeugt.
+- Bei Gmail, Outlook und ähnlichen Diensten brauchst du in der Regel ein **App-Passwort**.
+
+---
+
+**Haftungsausschluss: Nutzung auf eigene Verantwortung. Für Einnahme, Dosierung, Erinnerungen, Benachrichtigungen und alle weiteren Funktionen wird keinerlei Haftung übernommen.**

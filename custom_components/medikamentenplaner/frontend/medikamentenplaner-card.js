@@ -1,0 +1,427 @@
+/* Medikamentenplaner – Dashboard-Karte
+ * type: custom:medikamentenplaner-card
+ * config_entry: <Eintrag der Person>      (Pflicht, im visuellen Editor wählbar)
+ * titel: "Medikamente"                     (optional)
+ * ansichten: [plan, einnahme, bestand, auffuellen, email]
+ */
+const MM_DOMAIN = "medikamentenplaner";
+const MM_VIEWS = {
+  plan: "Medikamentenplan (Tabelle, antippen zum Abhaken)",
+  einnahme: "Offene Einnahmen (große Knöpfe)",
+  bestand: "Bestand & Reichweite",
+  auffuellen: "Bestand auffüllen / korrigieren",
+  email: "Plan per E-Mail senden",
+};
+const MM_VIEW_TITLE = {
+  plan: "Medikamentenplan",
+  einnahme: "Offene Einnahmen",
+  bestand: "Bestand & Reichweite",
+  auffuellen: "Medikamente auffüllen",
+  email: "Plan per E-Mail",
+};
+const MM_VIEW_ICON = { plan: "📋", einnahme: "💊", bestand: "📦", auffuellen: "➕", email: "✉️" };
+const MM_ICON = {
+  genommen: "✅",
+  ausgelassen: "⏭️",
+  offen: "⬜",
+  ueberfaellig: "🔴",
+  spaeter: "⏳",
+  keine: "",
+};
+const MM_STATUS_TEXT = {
+  genommen: "genommen",
+  ausgelassen: "ausgelassen",
+  offen: "fällig",
+  ueberfaellig: "überfällig",
+  spaeter: "später fällig",
+};
+
+const mmEsc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const mmNum = (v) => String(Math.round(Number(v || 0) * 100) / 100).replace(".", ",");
+const mmDate = (iso) => {
+  if (!iso) return "–";
+  const [y, m, d] = iso.split("-");
+  return `${d}.${m}.${y}`;
+};
+
+class MedikamentenplanerCard extends HTMLElement {
+  static get fixedView() {
+    return null;
+  }
+
+  static getConfigForm() {
+    const schema = [
+      { name: "config_entry", required: true, selector: { config_entry: { integration: MM_DOMAIN } } },
+      { name: "titel", selector: { text: {} } },
+      { name: "kopfzeile", selector: { boolean: {} } },
+    ];
+    if (!this.fixedView) {
+      schema.push({
+        name: "ansichten",
+        selector: {
+          select: {
+            multiple: true,
+            mode: "list",
+            options: Object.entries(MM_VIEWS).map(([value, label]) => ({ value, label })),
+          },
+        },
+      });
+    }
+    return {
+      schema,
+      computeLabel: (s) =>
+        ({
+          config_entry: "Person",
+          titel: "Titel (optional)",
+          kopfzeile: "Kopfzeile mit Titel anzeigen",
+          ansichten: "Anzeigen",
+        }[s.name]),
+    };
+  }
+
+  static getStubConfig(hass) {
+    const st = Object.values(hass.states).find((s) => s.attributes.medmgr_typ === "uebersicht");
+    const cfg = { config_entry: st ? st.attributes.medmgr_entry_id : "", kopfzeile: true };
+    if (!this.fixedView) cfg.ansichten = ["plan", "einnahme", "bestand"];
+    return cfg;
+  }
+
+  setConfig(config) {
+    if (!config) throw new Error("Ungültige Konfiguration");
+    const fixed = this.constructor.fixedView;
+    this._config = { ansichten: ["plan", "einnahme", "bestand"], kopfzeile: true, ...config };
+    if (fixed) this._config.ansichten = [fixed];
+    this._sel = null;
+    this._sig = null;
+    if (!this.shadowRoot) {
+      this.attachShadow({ mode: "open" });
+      this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
+      this.shadowRoot.addEventListener("change", (ev) => this._onChange(ev));
+    }
+    this._render(true);
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    this._render(false);
+  }
+
+  getCardSize() {
+    return 2 + (this._data()?.medikamente?.length || 1);
+  }
+
+  getGridOptions() {
+    return { columns: 12, min_columns: 6 };
+  }
+
+  _sensor() {
+    if (!this._hass || !this._config) return null;
+    if (this._config.entity) return this._hass.states[this._config.entity] || null;
+    return (
+      Object.values(this._hass.states).find(
+        (s) => s.attributes.medmgr_typ === "uebersicht" && s.attributes.medmgr_entry_id === this._config.config_entry
+      ) || null
+    );
+  }
+
+  _data() {
+    return this._sensor()?.attributes || null;
+  }
+
+  _toast(message) {
+    this.dispatchEvent(new CustomEvent("hass-notification", { detail: { message }, bubbles: true, composed: true }));
+  }
+
+  async _call(service, data, okMsg) {
+    try {
+      const d = this._data();
+      await this._hass.callService(MM_DOMAIN, service, { config_entry_id: d.medmgr_entry_id, ...data });
+      if (okMsg) this._toast(okMsg);
+    } catch (err) {
+      this._toast(`Fehler: ${err.message || err}`);
+    }
+  }
+
+  _onClick(ev) {
+    const el = ev.target.closest("[data-act]");
+    if (!el) return;
+    const act = el.dataset.act;
+    const platz = el.dataset.platz ? Number(el.dataset.platz) : undefined;
+    const zeit = el.dataset.zeit;
+    const med = (this._data()?.medikamente || []).find((m) => m.platz === platz);
+    switch (act) {
+      case "cell":
+        this._sel = this._sel && this._sel.platz === platz && this._sel.zeit === zeit ? null : { platz, zeit };
+        this._render(true);
+        break;
+      case "take":
+        this._sel = null;
+        this._call("einnehmen", { platz, zeit, modus: "genommen" }, `${med?.name}: genommen`);
+        break;
+      case "skip":
+        this._sel = null;
+        this._call("einnehmen", { platz, zeit, modus: "ausgelassen" }, `${med?.name}: ausgelassen`);
+        break;
+      case "undo":
+        this._sel = null;
+        this._call("rueckgaengig", { platz, zeit }, `${med?.name}: zurückgesetzt`);
+        break;
+      case "close":
+        this._sel = null;
+        this._render(true);
+        break;
+      case "all":
+        this._call("alle_einnehmen", { modus: "genommen" }, "Alle fälligen Dosen abgehakt");
+        break;
+      case "minus":
+        this._call("bestand_setzen", { platz, wert: Math.max(0, Number(med.bestand) - 1) });
+        break;
+      case "plus":
+        this._call("bestand_setzen", { platz, wert: Number(med.bestand) + 1 });
+        break;
+      case "pack":
+        this._call("auffuellen", { platz }, `${med?.name}: Packung (+${mmNum(med.packungsgroesse)}) aufgefüllt`);
+        break;
+      case "mail": {
+        const inp = this.shadowRoot.querySelector("#mm-mail");
+        const empfaenger = (inp?.value || "").trim();
+        this._call("plan_senden", empfaenger ? { empfaenger } : {}, "Medikationsplan wird gesendet …");
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  _onChange(ev) {
+    const el = ev.target;
+    if (el.dataset?.act === "stock") {
+      const wert = Number(String(el.value).replace(",", "."));
+      if (!Number.isNaN(wert) && wert >= 0) this._call("bestand_setzen", { platz: Number(el.dataset.platz), wert });
+    }
+  }
+
+  _render(force) {
+    if (!this.shadowRoot || !this._config) return;
+    const st = this._sensor();
+    const sig = st ? st.last_updated + JSON.stringify(st.attributes) : "none";
+    if (!force && sig === this._sig) return;
+    // Nicht neu zeichnen, während in ein Eingabefeld getippt wird
+    if (!force && this.shadowRoot.activeElement && this.shadowRoot.activeElement.tagName === "INPUT") return;
+    this._sig = sig;
+
+    if (!this._hass) {
+      this.shadowRoot.innerHTML = "";
+      return;
+    }
+    if (!st) {
+      this.shadowRoot.innerHTML = `<ha-card><div class="pad">Medikamentenplaner: Person nicht gefunden. Bitte im Karten-Editor eine Person wählen.</div></ha-card>${this._style()}`;
+      return;
+    }
+    const d = st.attributes;
+    const views = this._config.ansichten || [];
+    const zeiten = (d.zeiten || []).filter((z) => z.aktiv);
+    const meds = d.medikamente || [];
+    const fixed = this.constructor.fixedView;
+    const titel = this._config.titel || (fixed ? `${MM_VIEW_TITLE[fixed]} – ${d.person}` : `Medikamente ${d.person}`);
+    let next = "";
+    if (d.naechste_einnahme) {
+      const t = new Date(d.naechste_einnahme);
+      next = `Nächste: ${t.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })} Uhr`;
+    }
+    const sub = d.offen.length
+      ? `<span class="warn">${d.offen.length} offen</span>${next ? " · " + next : ""}`
+      : next || "Alles erledigt";
+
+    const showSub = !fixed || fixed === "plan" || fixed === "einnahme";
+    let html = `<ha-card class="${fixed ? "single" : ""}">`;
+    if (this._config.kopfzeile !== false) {
+      html += `<div class="head"><div class="title">${fixed ? MM_VIEW_ICON[fixed] : "💊"} ${mmEsc(titel)}</div>${
+        showSub ? `<div class="sub">${sub}</div>` : ""
+      }</div>`;
+    }
+    if (!meds.length) {
+      html += `<div class="pad muted">Noch keine Medikamente eingetragen (Einstellungen → Geräte & Dienste → Medikamentenplaner → Konfigurieren).</div>`;
+    }
+    if (meds.length && views.includes("plan")) html += this._plan(meds, zeiten);
+    if (meds.length && views.includes("einnahme")) html += this._einnahme(meds, zeiten);
+    if (meds.length && views.includes("bestand")) html += this._bestand(meds);
+    if (meds.length && views.includes("auffuellen")) html += this._auffuellen(meds);
+    if (views.includes("email")) html += this._email(d);
+    html += `</ha-card>${this._style()}`;
+    this.shadowRoot.innerHTML = html;
+  }
+
+  _plan(meds, zeiten) {
+    let h = `<div class="sec"><div class="sec-t">Medikamentenplan</div><table class="plan"><tr><th class="l">Medikament</th>`;
+    zeiten.forEach((z) => (h += `<th>${mmEsc(z.label)}<div class="tiny">${z.erinnerung}</div></th>`));
+    h += `</tr>`;
+    meds.forEach((m) => {
+      h += `<tr><td class="l"><b>${mmEsc(m.name)}</b>${m.staerke ? ` <span class="muted">${mmEsc(m.staerke)}</span>` : ""}${
+        m.hinweis ? `<div class="tiny">${mmEsc(m.hinweis)}</div>` : ""
+      }${m.tage !== "täglich" ? `<div class="tiny">${mmEsc(m.tage)}</div>` : ""}</td>`;
+      zeiten.forEach((z) => {
+        const s = m.status[z.key];
+        if (s === "keine") {
+          h += `<td class="muted">–</td>`;
+        } else {
+          const sel = this._sel && this._sel.platz === m.platz && this._sel.zeit === z.key;
+          h += `<td class="cell ${s}${sel ? " sel" : ""}" data-act="cell" data-platz="${m.platz}" data-zeit="${z.key}" title="${
+            MM_STATUS_TEXT[s] || ""
+          }">${mmEsc(m.dosen_text[z.key])} ${MM_ICON[s]}</td>`;
+        }
+      });
+      h += `</tr>`;
+      if (this._sel && this._sel.platz === m.platz) {
+        const s = m.status[this._sel.zeit];
+        const z = zeiten.find((x) => x.key === this._sel.zeit);
+        const a = `data-platz="${m.platz}" data-zeit="${this._sel.zeit}"`;
+        h += `<tr><td colspan="${zeiten.length + 1}"><div class="bar"><span>${mmEsc(m.name)} · ${mmEsc(z?.label)} (${
+          MM_STATUS_TEXT[s] || s
+        })</span>`;
+        if (s === "genommen" || s === "ausgelassen") {
+          h += `<button data-act="undo" ${a}>↩︎ Rückgängig</button>`;
+        } else {
+          h += `<button class="ok" data-act="take" ${a}>✓ Genommen</button><button data-act="skip" ${a}>Ausgelassen</button>`;
+        }
+        h += `<button class="x" data-act="close">✕</button></div></td></tr>`;
+      }
+    });
+    h += `</table><div class="tiny legend">✅ genommen · ⏭️ ausgelassen · ⬜ fällig · 🔴 überfällig · ⏳ später · Feld antippen zum Abhaken</div></div>`;
+    return h;
+  }
+
+  _einnahme(meds, zeiten) {
+    const items = [];
+    zeiten.forEach((z) =>
+      meds.forEach((m) => {
+        const s = m.status[z.key];
+        if (s === "offen" || s === "ueberfaellig") items.push({ m, z, s });
+      })
+    );
+    let h = `<div class="sec"><div class="sec-t">Offene Einnahmen</div>`;
+    if (!items.length) return h + `<div class="muted">Gerade ist nichts fällig. 👍</div></div>`;
+    items.forEach(({ m, z, s }) => {
+      const a = `data-platz="${m.platz}" data-zeit="${z.key}"`;
+      h += `<div class="row ${s}"><div class="grow"><b>${mmEsc(m.name)}</b> · ${mmEsc(z.label)} · ${mmEsc(
+        m.dosen_text[z.key]
+      )} ${mmEsc(m.einheit)}${s === "ueberfaellig" ? ' <span class="warn">überfällig</span>' : ""}</div>
+        <button class="ok" data-act="take" ${a}>✓</button><button data-act="skip" ${a} title="Ausgelassen">⏭</button></div>`;
+    });
+    if (items.length > 1) h += `<button class="ok wide" data-act="all">✓ Alle fälligen genommen</button>`;
+    return h + `</div>`;
+  }
+
+  _bestand(meds) {
+    let h = `<div class="sec"><div class="sec-t">Bestand & Reichweite</div><table class="plan"><tr><th class="l">Medikament</th><th>Bestand</th><th>pro Tag</th><th>Reicht</th><th>Leer am</th></tr>`;
+    meds.forEach((m) => {
+      const r = m.reichweite;
+      h += `<tr class="${m.warnung ? "lowrow" : ""}"><td class="l">${mmEsc(m.name)}</td><td>${mmNum(m.bestand)}</td><td>${mmNum(
+        m.pro_tag
+      )}</td><td>${r === null ? "–" : `${r} Tage${m.warnung ? " ⚠️" : ""}`}</td><td>${r === null ? "–" : mmDate(m.leer_am)}</td></tr>`;
+    });
+    return h + `</table></div>`;
+  }
+
+  _auffuellen(meds) {
+    let h = `<div class="sec"><div class="sec-t">Bestand auffüllen</div>`;
+    meds.forEach((m) => {
+      const a = `data-platz="${m.platz}"`;
+      const days = m.reichweite;
+      const cls = days === null ? "" : days < (m.warnschwelle || 14) ? "low" : days < 30 ? "mid" : "good";
+      h += `<div class="row ${cls}"><div class="grow"><b>${mmEsc(m.name)}</b><div class="tiny">${
+        days === null ? "" : `reicht ${days} Tage`
+      }</div></div>
+        <button data-act="minus" ${a}>−</button>
+        <input class="num" type="number" min="0" step="0.25" value="${Number(m.bestand)}" data-act="stock" ${a}>
+        <button data-act="plus" ${a}>+</button>
+        ${m.packungsgroesse > 0 ? `<button class="ok" data-act="pack" ${a} title="Packung hinzufügen">+${mmNum(m.packungsgroesse)}</button>` : ""}
+      </div>`;
+    });
+    return h + `</div>`;
+  }
+
+  _email(d) {
+    if (!d.email_aktiv) {
+      return `<div class="sec"><div class="sec-t">Plan per E-Mail</div><div class="muted">E-Mail ist für ${mmEsc(
+        d.person
+      )} nicht eingerichtet (Konfigurieren → E-Mail-Versand).</div></div>`;
+    }
+    return `<div class="sec"><div class="sec-t">Plan per E-Mail senden</div><div class="row">
+      <input id="mm-mail" class="grow mail" type="email" placeholder="Empfänger" value="${mmEsc(d.plan_empfaenger || "")}">
+      <button class="ok" data-act="mail">📄 Senden</button></div></div>`;
+  }
+
+  _style() {
+    return `<style>
+      ha-card{overflow:hidden}
+      ha-card.single .sec-t{display:none}
+      ha-card.single .sec{padding-top:12px}
+      .pad{padding:16px}
+      .head{padding:14px 16px 6px}
+      .title{font-size:1.15em;font-weight:600}
+      .sub{color:var(--secondary-text-color);font-size:.9em;margin-top:2px}
+      .sec{padding:8px 16px 14px}
+      .sec-t{font-weight:600;margin:6px 0 8px;color:var(--primary-text-color)}
+      table.plan{width:100%;border-collapse:collapse;font-size:.95em}
+      .plan th,.plan td{padding:6px 4px;text-align:center;border-bottom:1px solid var(--divider-color)}
+      .plan th{font-weight:500;color:var(--secondary-text-color)}
+      .plan .l{text-align:left}
+      .cell{cursor:pointer;border-radius:8px;white-space:nowrap}
+      .cell:hover{background:var(--secondary-background-color)}
+      .cell.sel{outline:2px solid var(--primary-color)}
+      .cell.ueberfaellig{color:var(--error-color);font-weight:600}
+      .lowrow td{color:var(--error-color)}
+      .tiny{font-size:.75em;color:var(--secondary-text-color)}
+      .legend{margin-top:6px}
+      .muted{color:var(--secondary-text-color)}
+      .warn{color:var(--error-color);font-weight:600}
+      .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px;background:var(--secondary-background-color);border-radius:10px}
+      .bar span{flex:1;min-width:140px;text-align:left}
+      .row{display:flex;align-items:center;gap:6px;padding:6px 8px;margin-bottom:6px;border-radius:10px;background:var(--secondary-background-color)}
+      .row.ueberfaellig,.row.low{border-left:4px solid var(--error-color)}
+      .row.offen,.row.mid{border-left:4px solid var(--warning-color,#ff9800)}
+      .row.good{border-left:4px solid var(--success-color,#4caf50)}
+      .grow{flex:1;min-width:0}
+      button{font:inherit;cursor:pointer;border:none;border-radius:8px;padding:6px 12px;background:var(--card-background-color);color:var(--primary-text-color);box-shadow:0 0 0 1px var(--divider-color) inset}
+      button.ok{background:var(--primary-color);color:var(--text-primary-color,#fff);box-shadow:none}
+      button.x{background:transparent;box-shadow:none}
+      button.wide{width:100%;padding:10px}
+      input.num{width:64px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);text-align:center;font:inherit}
+      input.mail{padding:8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit}
+    </style>`;
+  }
+}
+
+const MM_CARDS = [
+  {
+    type: "medikamentenplaner-card",
+    cls: MedikamentenplanerCard,
+    name: "Medikamentenplaner",
+    description: "Alles in einer Karte – Ansichten frei wählbar",
+  },
+  ...[
+    ["plan", "Medikamentenplaner – Medikamentenplan", "Tabelle aller Medikamente, Feld antippen zum Abhaken"],
+    ["einnahme", "Medikamentenplaner – Offene Einnahmen", "Nur fällige Dosen mit großen Knöpfen (z. B. fürs Küchen-Tablet)"],
+    ["bestand", "Medikamentenplaner – Bestand & Reichweite", "Bestand, Tagesmenge, Reichweite und Leer-Datum"],
+    ["auffuellen", "Medikamentenplaner – Medikamente auffüllen", "Bestand korrigieren und Packungen hinzufügen"],
+    ["email", "Medikamentenplaner – Plan per E-Mail", "Medikationsplan als PDF versenden"],
+  ].map(([view, name, description]) => ({
+    type: `medikamentenplaner-${view}-card`,
+    cls: class extends MedikamentenplanerCard {
+      static get fixedView() {
+        return view;
+      }
+    },
+    name,
+    description,
+  })),
+];
+
+window.customCards = window.customCards || [];
+for (const c of MM_CARDS) {
+  if (customElements.get(c.type)) continue;
+  customElements.define(c.type, c.cls);
+  window.customCards.push({ type: c.type, name: c.name, description: c.description, preview: false });
+}
