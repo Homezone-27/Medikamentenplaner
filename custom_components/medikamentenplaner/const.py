@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 DOMAIN = "medikamentenplaner"
-VERSION = "1.2.0"
+# Version nur in manifest.json pflegen – wird hier beim Laden ausgelesen
+VERSION: str = json.loads((Path(__file__).parent / "manifest.json").read_text(encoding="utf-8"))["version"]
 
 MAX_SLOTS = 10
 STORAGE_VERSION = 1
