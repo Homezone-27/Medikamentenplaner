@@ -68,6 +68,20 @@ class MedikamentenplanerCard extends HTMLElement {
         },
       });
     }
+    if (!this.fixedView || this.fixedView === "auffuellen") {
+      schema.push({
+        name: "eingabe",
+        selector: {
+          select: {
+            mode: "dropdown",
+            options: [
+              { value: "knoepfe", label: "Knöpfe −/+ und Zahlenfeld" },
+              { value: "schieberegler", label: "Schieberegler" },
+            ],
+          },
+        },
+      });
+    }
     return {
       schema,
       computeLabel: (s) =>
@@ -76,6 +90,7 @@ class MedikamentenplanerCard extends HTMLElement {
           titel: "Titel (optional)",
           kopfzeile: "Kopfzeile mit Titel anzeigen",
           ansichten: "Anzeigen",
+          eingabe: "Auffüllen: Eingabe per",
         }[s.name]),
     };
   }
@@ -98,6 +113,7 @@ class MedikamentenplanerCard extends HTMLElement {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
       this.shadowRoot.addEventListener("change", (ev) => this._onChange(ev));
+      this.shadowRoot.addEventListener("input", (ev) => this._onInput(ev));
     }
     this._render(true);
   }
@@ -196,10 +212,41 @@ class MedikamentenplanerCard extends HTMLElement {
 
   _onChange(ev) {
     const el = ev.target;
-    if (el.dataset?.act === "stock") {
+    if (el.dataset?.act === "stock" || el.dataset?.act === "slide") {
       const wert = Number(String(el.value).replace(",", "."));
       if (!Number.isNaN(wert) && wert >= 0) this._call("bestand_setzen", { platz: Number(el.dataset.platz), wert });
+      // Fokus lösen, damit die Karte den neuen Stand sofort wieder zeichnen darf
+      if (el.dataset.act === "slide") el.blur();
     }
+  }
+
+  // Während des Ziehens: Wert und Reichweite live anzeigen, noch nichts speichern
+  _onInput(ev) {
+    const el = ev.target;
+    if (el.dataset?.act !== "slide") return;
+    const platz = Number(el.dataset.platz);
+    const med = (this._data()?.medikamente || []).find((m) => m.platz === platz);
+    const wert = Number(el.value);
+    const row = el.closest(".srow");
+    if (!row) return;
+    const val = row.querySelector(".sval");
+    if (val) {
+      const diff = wert - Number(med?.bestand || 0);
+      val.innerHTML = `${mmNum(wert)}${diff ? ` <span class="tiny">(${diff > 0 ? "+" : "−"}${mmNum(Math.abs(diff))})</span>` : ""}`;
+    }
+    const info = row.querySelector(".sinfo");
+    if (info && med?.pro_tag > 0) info.textContent = `reicht ${Math.floor(wert / med.pro_tag)} Tage`;
+    this._fillSlider(el);
+  }
+
+  _sliderMax(m) {
+    const base = Math.max(Number(m.bestand) * 1.5, Number(m.packungsgroesse) * 3, 30);
+    return Math.ceil(base / 10) * 10;
+  }
+
+  _fillSlider(el) {
+    const pct = (Number(el.value) / Number(el.max || 1)) * 100;
+    el.style.setProperty("--pct", `${Math.min(100, pct)}%`);
   }
 
   _render(force) {
@@ -324,7 +371,31 @@ class MedikamentenplanerCard extends HTMLElement {
     return h + `</table></div>`;
   }
 
+  _auffuellenSlider(meds) {
+    let h = `<div class="sec"><div class="sec-t">Bestand auffüllen</div>`;
+    meds.forEach((m) => {
+      const a = `data-platz="${m.platz}"`;
+      const days = m.reichweite;
+      const cls = days === null ? "" : days < (m.warnschwelle || 14) ? "low" : days < 30 ? "mid" : "good";
+      const max = this._sliderMax(m);
+      const pct = Math.min(100, (Number(m.bestand) / max) * 100);
+      h += `<div class="srow row ${cls}">
+        <div class="stop"><div class="grow"><b>${mmEsc(m.name)}</b><div class="tiny sinfo">${
+          days === null ? "" : `reicht ${days} Tage`
+        }</div></div><div class="sval">${mmNum(m.bestand)}</div><div class="tiny">${mmEsc(m.einheit || "")}</div></div>
+        <div class="sbot">
+          <button class="sm" data-act="minus" ${a}>−</button>
+          <input class="slider" type="range" min="0" max="${max}" step="1" value="${Number(m.bestand)}" style="--pct:${pct}%" data-act="slide" ${a}>
+          <button class="sm" data-act="plus" ${a}>+</button>
+          ${m.packungsgroesse > 0 ? `<button class="ok sm" data-act="pack" ${a} title="Packung hinzufügen">+${mmNum(m.packungsgroesse)}</button>` : ""}
+        </div>
+      </div>`;
+    });
+    return h + `</div>`;
+  }
+
   _auffuellen(meds) {
+    if (this._config.eingabe === "schieberegler") return this._auffuellenSlider(meds);
     let h = `<div class="sec"><div class="sec-t">Bestand auffüllen</div>`;
     meds.forEach((m) => {
       const a = `data-platz="${m.platz}"`;
@@ -389,6 +460,17 @@ class MedikamentenplanerCard extends HTMLElement {
       button.x{background:transparent;box-shadow:none}
       button.wide{width:100%;padding:10px}
       input.num{width:64px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);text-align:center;font:inherit}
+      .srow{flex-direction:column;align-items:stretch;gap:4px}
+      .stop{display:flex;align-items:center;gap:6px}
+      .sval{font-size:1.25em;font-weight:600;font-variant-numeric:tabular-nums}
+      .sbot{display:flex;align-items:center;gap:8px}
+      button.sm{padding:4px 10px;min-width:34px}
+      input.slider{flex:1;min-width:0;height:28px;margin:0;background:transparent;-webkit-appearance:none;appearance:none;cursor:pointer;touch-action:pan-y}
+      input.slider::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:linear-gradient(to right,var(--primary-color) var(--pct,0%),var(--divider-color) var(--pct,0%))}
+      input.slider::-moz-range-track{height:8px;border-radius:4px;background:var(--divider-color)}
+      input.slider::-moz-range-progress{height:8px;border-radius:4px;background:var(--primary-color)}
+      input.slider::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-7px;border-radius:50%;background:var(--primary-color);border:2px solid var(--card-background-color);box-shadow:0 1px 3px rgba(0,0,0,.4)}
+      input.slider::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:var(--primary-color);border:2px solid var(--card-background-color)}
       input.mail{padding:8px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit}
     </style>`;
   }

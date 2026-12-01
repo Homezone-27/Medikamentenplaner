@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "medikamentenplaner"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 
 MAX_SLOTS = 10
 STORAGE_VERSION = 1

@@ -74,7 +74,7 @@ Die Karten werden automatisch geladen. Auf einem beliebigen Dashboard: **Karte h
 | … – Medikamentenplan | `custom:medikamentenplaner-plan-card` | Tabelle; Feld antippen → Genommen / Ausgelassen / Rückgängig |
 | … – Offene Einnahmen | `custom:medikamentenplaner-einnahme-card` | Nur fällige Dosen mit großen Knöpfen |
 | … – Bestand & Reichweite | `custom:medikamentenplaner-bestand-card` | Bestand, pro Tag, Reichweite, leer am |
-| … – Medikamente auffüllen | `custom:medikamentenplaner-auffuellen-card` | −/+, Wert eingeben, +Packung |
+| … – Medikamente auffüllen | `custom:medikamentenplaner-auffuellen-card` | −/+, Wert eingeben, +Packung – wahlweise mit Schieberegler |
 | … – Plan per E-Mail | `custom:medikamentenplaner-email-card` | Medikationsplan als PDF senden |
 
 <p align="center"><img src="docs/screenshots/08_kartenauswahl.png" width="560" alt="Kartenauswahl mit allen Medikamentenplaner-Karten"><br><sub>Alle Karten in der Kartenauswahl</sub></p>
@@ -83,7 +83,7 @@ Die Karten werden automatisch geladen. Auf einem beliebigen Dashboard: **Karte h
 
 <p align="center"><img src="docs/screenshots/karten.png" width="420" alt="Die einzelnen Karten des Medikamentenplaners (Beispieldaten)"><br><sub>Die Einzelkarten</sub></p>
 
-Alle Karten haben dieselben Optionen: **Person**, **Titel** (optional) und **Kopfzeile anzeigen** (aus = nur der Inhalt, z. B. in Stacks). Die Gesamtkarte hat zusätzlich **Anzeigen**.
+Alle Karten haben dieselben Optionen: **Person**, **Titel** (optional) und **Kopfzeile anzeigen** (aus = nur der Inhalt, z. B. in Stacks). Die Gesamtkarte hat zusätzlich **Anzeigen**. Die Auffüllen-Karte (und die Gesamtkarte) bietet außerdem **Auffüllen: Eingabe per** – *Knöpfe −/+ und Zahlenfeld* (Standard) oder *Schieberegler*. Beim Schieberegler werden neuer Wert, Änderung und Reichweite schon während des Ziehens angezeigt; gespeichert wird beim Loslassen.
 
 ```yaml
 # Einzelkarte
@@ -96,6 +96,7 @@ kopfzeile: true             # optional
 type: custom:medikamentenplaner-card
 config_entry: <im Editor wählen>
 ansichten: [plan, einnahme, bestand, auffuellen, email]
+eingabe: schieberegler      # optional, Standard: knoepfe
 ```
 
 ### Karte wird nicht gefunden?
