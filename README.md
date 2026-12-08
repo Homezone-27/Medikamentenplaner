@@ -14,9 +14,11 @@ Medikamentenplan pro Person mit bis zu **10 Medikamenten**: Einnahme abhaken, Be
 
 ## Installation
 
-**Manuell:** Kopiere den Ordner `custom_components/medikamentenplaner` nach `/config/custom_components/` (z. B. über Samba oder den File Editor) und starte Home Assistant neu.
+**Marketplace / HACS (empfohlen):** In Home Assistant unter **Einstellungen → Marketplace** (bzw. in HACS) nach **„Medikamentenplaner“** suchen und installieren.
 
-**Marketplace / HACS:** In Home Assistant unter **Einstellungen → Marketplace** das Repository `https://github.com/Homezone-27/Medikamentenplaner` hinzufügen (bzw. in HACS als benutzerdefiniertes Repository, Typ: Integration) und installieren.
+**Falls die Suche ihn noch nicht findet:** Das Repository `https://github.com/Homezone-27/Medikamentenplaner` als benutzerdefiniertes Repository hinzufügen (Typ: Integration) und danach installieren.
+
+**Manuell:** Kopiere den Ordner `custom_components/medikamentenplaner` nach `/config/custom_components/` (z. B. über Samba oder den File Editor) und starte Home Assistant neu.
 
 > **Wichtig: Nach dem Kopieren (und nach jedem Update) Home Assistant neu starten** – z. B. **Einstellungen → System → Neu starten** oder per SSH `ha core restart`. Ohne Neustart wird die Integration nicht gefunden.
 
