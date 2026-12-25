@@ -34,6 +34,8 @@ from .const import (
     CONF_NOTIFY_ENTITAETEN,
     CONF_OVERLAY_AKTUALISIEREN,
     CONF_PERSON,
+    CONF_PROTOKOLL_AUFBEWAHREN,
+    CONF_QUELLE_SPEICHERN,
     CONF_SAMMELNACHRICHT,
     CONF_SMTP_BENUTZER,
     CONF_SMTP_PASSWORT,
@@ -217,7 +219,7 @@ class MedicationOptionsFlow(OptionsFlow):
         self._ensure()
         return self.async_show_menu(
             step_id="init",
-            menu_options=["medikamente", "zeiten", "benachrichtigung", "email", "person", "speichern"],
+            menu_options=["medikamente", "zeiten", "benachrichtigung", "protokoll", "email", "person", "speichern"],
         )
 
     # ------------------------------------------------------------- Speichern
@@ -469,6 +471,26 @@ class MedicationOptionsFlow(OptionsFlow):
         )
         return self.async_show_form(
             step_id="benachrichtigung",
+            data_schema=self.add_suggested_values_to_schema(schema, {k: self._opts.get(k) for k in keys}),
+        )
+
+    # ------------------------------------------------------------- Einnahme-Protokoll
+
+    async def async_step_protokoll(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        keys = (CONF_QUELLE_SPEICHERN, CONF_PROTOKOLL_AUFBEWAHREN)
+        if user_input is not None:
+            self._opts[CONF_QUELLE_SPEICHERN] = bool(user_input.get(CONF_QUELLE_SPEICHERN))
+            self._opts[CONF_PROTOKOLL_AUFBEWAHREN] = int(user_input.get(CONF_PROTOKOLL_AUFBEWAHREN) or 365)
+            await self._persist()
+            return await self.async_step_init()
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_QUELLE_SPEICHERN): BOOL,
+                vol.Required(CONF_PROTOKOLL_AUFBEWAHREN): _num(30, 3650, 1, "Tage"),
+            }
+        )
+        return self.async_show_form(
+            step_id="protokoll",
             data_schema=self.add_suggested_values_to_schema(schema, {k: self._opts.get(k) for k in keys}),
         )
 

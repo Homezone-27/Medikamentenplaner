@@ -7,6 +7,7 @@
     "auffuellen": { "service": "mdi:package-variant-plus" },
     "plan_senden": { "service": "mdi:file-send-outline" },
     "erinnerung_senden": { "service": "mdi:bell-ring-outline" },
-    "bestand_pruefen": { "service": "mdi:cart-arrow-down" }
+    "bestand_pruefen": { "service": "mdi:cart-arrow-down" },
+    "protokoll_abrufen": { "service": "mdi:clipboard-text-clock-outline" }
   }
 }

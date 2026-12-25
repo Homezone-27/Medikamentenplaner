@@ -10,7 +10,7 @@
 >
 > **Mit der Installation und Nutzung erklärst du dich damit einverstanden.**
 
-Medikamentenplan pro Person mit bis zu **10 Medikamenten**: Einnahme abhaken, Bestand und Reichweite, Erinnerungen über beliebige Kanäle und Versand des Medikationsplans als PDF über **eigene SMTP-Zugangsdaten je Person**. Dazu gehört eine Dashboard-Karte, die du auf jedes Dashboard legen kannst.
+Medikamentenplan pro Person mit bis zu **10 Medikamenten**: Einnahme abhaken, Einnahme-Protokoll mit Uhrzeit, Bestand und Reichweite, Erinnerungen über beliebige Kanäle und Versand des Medikationsplans als PDF über **eigene SMTP-Zugangsdaten je Person**. Dazu gehört eine Dashboard-Karte, die du auf jedes Dashboard legen kannst.
 
 ## Installation
 
@@ -39,6 +39,7 @@ Bei der ersten Person kannst du die bisherigen Helfer (`input_text.med_1_name` �
 | 💊 Medikamente | 10 Plätze: Name, Stärke, Einheit, Dosis morgens/mittags/abends/zur Nacht (¼-Schritte), Einnahmetage, Hinweis, Bestand, Packungsgröße, Nachbestell-Schwelle |
 | 🕗 Zeiten | Tagesbeginn (Zurücksetzen), je Einnahmezeit „fällig ab“ und „Erinnerung“ |
 | 🔔 Benachrichtigung | Dashboard-Meldung, beliebige `notify`-Dienste (Companion-App mit Knöpfen *Genommen/Ausgelassen*), `notify`-Entitäten (z. B. Tablet-Overlay), E-Mail, Wiederholung, Nachbestell-Meldung |
+| 📖 Einnahme-Protokoll | Aufbewahrung (30 Tage bis 10 Jahre, Standard 1 Jahr) und ob „Bestätigt über“ und der Benutzer mitgespeichert werden |
 | ✉️ E-Mail | SMTP-Server, Port, Verschlüsselung, Zugangsdaten, Absender, Antwort-an, Empfänger für Plan und Erinnerungen. Die Anmeldung wird beim Speichern geprüft. |
 | 👤 Person | Name, Geburtsdatum (steht im PDF) |
 
@@ -75,6 +76,7 @@ Die Karten werden automatisch geladen. Auf einem beliebigen Dashboard: **Karte h
 | Medikamentenplaner | `custom:medikamentenplaner-card` | Alles in einer Karte, Ansichten frei wählbar |
 | … – Medikamentenplan | `custom:medikamentenplaner-plan-card` | Tabelle; Feld antippen → Genommen / Ausgelassen / Rückgängig |
 | … – Offene Einnahmen | `custom:medikamentenplaner-einnahme-card` | Nur fällige Dosen mit großen Knöpfen |
+| … – Wann genommen? | `custom:medikamentenplaner-verlauf-card` | Aufklappbare Tabelle: Uhrzeit, Medikamente, „Bestätigt über“ |
 | … – Bestand & Reichweite | `custom:medikamentenplaner-bestand-card` | Bestand, pro Tag, Reichweite, leer am |
 | … – Medikamente auffüllen | `custom:medikamentenplaner-auffuellen-card` | −/+, Wert eingeben, +Packung – wahlweise mit Schieberegler |
 | … – Plan per E-Mail | `custom:medikamentenplaner-email-card` | Medikationsplan als PDF senden |
@@ -97,9 +99,37 @@ kopfzeile: true             # optional
 # Gesamtkarte
 type: custom:medikamentenplaner-card
 config_entry: <im Editor wählen>
-ansichten: [plan, einnahme, bestand, auffuellen, email]
+ansichten: [plan, einnahme, verlauf, bestand, auffuellen, email]
+quelle: Küche               # optional, Name im Einnahme-Protokoll
 eingabe: schieberegler      # optional, Standard: knoepfe
 ```
+
+### Wann genommen? (Einnahme-Protokoll)
+
+Jede Bestätigung wird mit Uhrzeit gespeichert. Die Spalte **„Bestätigt über“** passt sich deinem Haushalt an – es gibt keine festen Geräte oder Dashboards:
+
+| Abgehakt über … | Steht im Protokoll als |
+|---|---|
+| eine Medikamentenplaner-Karte | der Name, den du **in dieser Karte** einträgst (Feld „Name dieser Karte im Protokoll“), z. B. „Küche“ oder „Handy“. Leer = „Dashboard“ |
+| Knopf in der Push-Nachricht | „App“ |
+| Button-Entität | „Taste“ |
+| eigene Automation / Skript | der Text aus dem Dienst-Feld `quelle`, z. B. „NFC-Tag“. Leer = „Automation“ (bzw. „Dashboard“, wenn ein Benutzer den Dienst auslöst) |
+
+Einstellungen der Karte:
+
+- **Spalte „Bestätigt über“**: Name, angemeldeter Benutzer, beides oder ausblenden
+- **Zeitraum**: 1 bis 365 Tage (Standard 14)
+- **Tabelle immer aufgeklappt**: ohne die Zeile zum Auf- und Zuklappen
+
+```yaml
+type: custom:medikamentenplaner-verlauf-card
+config_entry: <im Editor wählen>
+verlauf_tage: 14
+verlauf_ueber: quelle       # quelle | benutzer | beides | aus
+verlauf_offen: false
+```
+
+Beim Versand des Plans lässt sich das Protokoll als **zweites PDF** anhängen. Rückgängig gemachte Haken erscheinen nicht, nicht bestätigte Einnahmen ebenfalls nicht.
 
 ### Karte wird nicht gefunden?
 
@@ -115,7 +145,7 @@ ansichten: [plan, einnahme, bestand]
 
 ## Dienste
 
-`medikamentenplaner.einnehmen`, `alle_einnehmen`, `rueckgaengig`, `bestand_setzen`, `auffuellen`, `plan_senden`, `erinnerung_senden` (zum Testen), `bestand_pruefen`. Jeder Dienst braucht `config_entry_id`, also die Person.
+`medikamentenplaner.einnehmen`, `alle_einnehmen`, `rueckgaengig`, `bestand_setzen`, `auffuellen`, `plan_senden`, `erinnerung_senden` (zum Testen), `bestand_pruefen`, `protokoll_abrufen` (liefert die Einnahmen als Antwort). Jeder Dienst braucht `config_entry_id`, also die Person.
 
 **Ereignisse für eigene Automationen:** `medikamentenplaner_erinnerung` und `medikamentenplaner_einnahme`.
 
@@ -125,7 +155,7 @@ ansichten: [plan, einnahme, bestand]
 
 - Das Icon liegt in `custom_components/medikamentenplaner/brand/` und wird ab Home Assistant 2026.3 automatisch angezeigt.
 
-- Bestände und Abhak-Status liegen in `.storage/medikamentenplaner.<eintrag>` und sind damit im HA-Backup enthalten.
+- Bestände, Abhak-Status und Einnahme-Protokoll liegen in `.storage/medikamentenplaner.<eintrag>` und sind damit im HA-Backup enthalten.
 - Das PDF wird ohne Zusatzbibliotheken erzeugt.
 - Bei Gmail, Outlook und ähnlichen Diensten brauchst du in der Regel ein **App-Passwort**.
 

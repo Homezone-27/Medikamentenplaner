@@ -33,6 +33,8 @@ from .const import (
     CONF_NOTIFY_ENTITAETEN,
     CONF_OVERLAY_AKTUALISIEREN,
     CONF_PERSON,
+    CONF_PROTOKOLL_AUFBEWAHREN,
+    CONF_QUELLE_SPEICHERN,
     CONF_SAMMELNACHRICHT,
     CONF_WIEDERHOLUNG,
     DEFAULT_OPTIONS,
@@ -44,6 +46,7 @@ from .const import (
     M_NAME,
     M_PACKUNG,
     M_STAERKE,
+    MAX_QUELLE,
     ST_AUSGELASSEN,
     ST_GENOMMEN,
     STORAGE_VERSION,
@@ -56,12 +59,13 @@ from .mailer import (
     plan_html,
     plan_pdf,
     plan_text,
+    protokoll_pdf,
     send_mail,
 )
 
 _LOGGER = logging.getLogger(__name__)
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-MAX_VERLAUF = 500
+MAX_VERLAUF = 20000  # Obergrenze zusätzlich zur eingestellten Aufbewahrung
 
 
 def valid_email(value: str | None) -> bool:
@@ -81,6 +85,7 @@ class MedicationManager:
         self._listeners: set[Callable[[], None]] = set()
         self._unsubs: list[CALLBACK_TYPE] = []
         self._repeat_unsubs: dict[str, CALLBACK_TYPE] = {}
+        self._protokoll_cache: tuple[str, list[dict[str, Any]]] | None = None
 
     # ------------------------------------------------------------------ Basis
 
@@ -287,8 +292,26 @@ class MedicationManager:
             )
         return med
 
-    async def async_take(self, slot: int, zeit: str | None = None, modus: str = ST_GENOMMEN) -> bool:
+    async def _herkunft(self, quelle: str, user_id: str | None) -> dict[str, str]:
+        """Felder "Bestätigt über" und "Bestätigt von" für das Protokoll."""
+        if not self.opts.get(CONF_QUELLE_SPEICHERN):
+            return {}
+        out = {"quelle": " ".join(str(quelle or "").split())[:MAX_QUELLE]}
+        user = await self.hass.auth.async_get_user(user_id) if user_id else None
+        if user and user.name:
+            out["benutzer"] = user.name
+        return out
+
+    async def async_take(
+        self,
+        slot: int,
+        zeit: str | None = None,
+        modus: str = ST_GENOMMEN,
+        quelle: str = "",
+        user_id: str | None = None,
+    ) -> bool:
         """Dosis abhaken. Ohne Zeit: älteste offene, fällige Dosis."""
+        herkunft = await self._herkunft(quelle, user_id)
         med = self._require_slot(slot)
         now = self.now()
         entries = self.entries(now)
@@ -320,10 +343,12 @@ class MedicationManager:
                 "name": med[M_NAME],
                 "einnahme": zeit,
                 "dosis": dosis,
+                "einheit": med.get(M_EINHEIT) or "Stück",
                 "aktion": modus,
+                **herkunft,
             }
         )
-        self._data["verlauf"] = self._data["verlauf"][-MAX_VERLAUF:]
+        self._verlauf_kuerzen(now)
         await self.async_save()
         self.hass.bus.async_fire(
             EVENT_DOSE,
@@ -336,18 +361,25 @@ class MedicationManager:
                 "dosis": dosis,
                 "aktion": modus,
                 "bestand": self.bestand(slot),
+                **herkunft,
             },
         )
         self._update()
         await self._after_dose(slot, zeit)
         return True
 
-    async def async_take_all(self, zeit: str | None, modus: str = ST_GENOMMEN) -> int:
+    async def async_take_all(
+        self,
+        zeit: str | None,
+        modus: str = ST_GENOMMEN,
+        quelle: str = "",
+        user_id: str | None = None,
+    ) -> int:
         now = self.now()
         items = logic.open_items(now, self.opts, self.entries(now), zeit_filter=zeit)
         count = 0
         for slot, z, _ in items:
-            if await self.async_take(slot, z, modus):
+            if await self.async_take(slot, z, modus, quelle, user_id):
                 count += 1
         return count
 
@@ -397,6 +429,49 @@ class MedicationManager:
                     f"Für {med[M_NAME]} ist keine Packungsgröße hinterlegt."
                 )
         await self.async_set_stock(slot, self.bestand(slot) + float(amount))
+
+    # ------------------------------------------------------------------ Einnahme-Protokoll
+
+    def _verlauf_kuerzen(self, now: datetime) -> None:
+        tage = max(int(self.opts.get(CONF_PROTOKOLL_AUFBEWAHREN) or 365), 1)
+        grenze = now - timedelta(days=tage + 1)
+
+        def behalten(item: dict[str, Any]) -> bool:
+            zeitpunkt = dt_util.parse_datetime(str(item.get("zeitpunkt") or ""))
+            return zeitpunkt is not None and zeitpunkt >= grenze
+
+        self._data["verlauf"] = [i for i in self._data["verlauf"] if behalten(i)][-MAX_VERLAUF:]
+
+    def verlauf_stand(self) -> str:
+        """Ändert sich mit jeder Bestätigung – die Karte lädt die Tabelle dann neu."""
+        verlauf = self._data.get("verlauf") or []
+        if not verlauf:
+            return "0"
+        return f"{len(verlauf)}_{verlauf[-1].get('zeitpunkt')}_{verlauf[-1].get('platz')}"
+
+    def _protokoll(self) -> list[dict[str, Any]]:
+        stand = self.verlauf_stand()
+        if self._protokoll_cache is None or self._protokoll_cache[0] != stand:
+            self._protokoll_cache = (stand, logic.protokoll(self._data.get("verlauf") or [], self.opts))
+        return self._protokoll_cache[1]
+
+    def letzte_bestaetigung(self) -> str | None:
+        eintraege = self._protokoll()
+        return eintraege[-1]["zeitpunkt"] if eintraege else None
+
+    def protokoll(self, tage: int) -> dict[str, Any]:
+        """Einnahmen der letzten Tage (heute eingeschlossen), neueste zuerst."""
+        ab = (logic.day_date(self.now(), self.opts) - timedelta(days=max(int(tage), 1) - 1)).isoformat()
+        einnahmen = [e for e in self._protokoll() if e["tag"] >= ab]
+        gruppen = logic.protokoll_gruppen(einnahmen)
+        for g in gruppen:
+            g["einnahme_label"] = ZEIT_LABEL.get(g["einnahme"], g["einnahme"])
+        return {
+            "person": self.person,
+            "ab": ab,
+            "einnahmen": [dict(e) for e in reversed(einnahmen)],
+            "gruppen": gruppen[::-1],
+        }
 
     # ------------------------------------------------------------------ Benachrichtigungen
 
@@ -631,7 +706,7 @@ class MedicationManager:
     def plan_pdf_bytes(self) -> bytes:
         return plan_pdf(self.person, self._geburtsdatum(), dt_util.now().strftime("%d.%m.%Y"), self.meds)
 
-    async def async_send_plan(self, empfaenger: str | None = None) -> str:
+    async def async_send_plan(self, empfaenger: str | None = None, protokoll_tage: int = 0) -> str:
         opts = self.opts
         if not opts.get(CONF_EMAIL_AKTIV):
             raise ServiceValidationError(
@@ -645,7 +720,19 @@ class MedicationManager:
         geb = self._geburtsdatum()
         meds = self.meds
         pdf = await self.hass.async_add_executor_job(plan_pdf, self.person, geb, stand, meds)
-        fname = f"Medikationsplan_{re.sub(r'[^A-Za-z0-9]+', '_', self.person).strip('_')}_{dt_util.now():%Y-%m-%d}.pdf"
+        datei = f"{re.sub(r'[^A-Za-z0-9]+', '_', self.person).strip('_')}_{dt_util.now():%Y-%m-%d}.pdf"
+        anhaenge = [(f"Medikationsplan_{datei}", pdf, "application/pdf")]
+        if protokoll_tage > 0:
+            daten = self.protokoll(protokoll_tage)
+            prot = await self.hass.async_add_executor_job(
+                protokoll_pdf,
+                self.person,
+                geb,
+                f"{dt_util.parse_date(daten['ab']):%d.%m.%Y} bis {stand}",
+                daten["gruppen"],
+                bool(opts.get(CONF_QUELLE_SPEICHERN)),
+            )
+            anhaenge.append((f"Einnahmen_{datei}", prot, "application/pdf"))
         try:
             await self.hass.async_add_executor_job(
                 send_mail,
@@ -654,7 +741,7 @@ class MedicationManager:
                 f"Medikationsplan {self.person} (Stand {stand})",
                 plan_text(self.person, geb, stand, meds),
                 plan_html(self.person, geb, stand, meds),
-                [(fname, pdf, "application/pdf")],
+                anhaenge,
             )
         except MailError as err:
             raise HomeAssistantError(f"Medikationsplan konnte nicht gesendet werden: {err}") from err
@@ -727,4 +814,6 @@ class MedicationManager:
             "naechste_medikamente": nxt[1] if nxt else [],
             "email_aktiv": bool(opts.get(CONF_EMAIL_AKTIV)),
             "plan_empfaenger": self.plan_recipient(),
+            "letzte_bestaetigung": self.letzte_bestaetigung(),
+            "verlauf_stand": self.verlauf_stand(),
         }

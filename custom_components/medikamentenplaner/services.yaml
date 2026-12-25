@@ -25,6 +25,10 @@ einnehmen:
         select:
           translation_key: modus
           options: [genommen, ausgelassen]
+    quelle:
+      example: Küche
+      selector:
+        text:
 alle_einnehmen:
   fields:
     config_entry_id:
@@ -44,6 +48,10 @@ alle_einnehmen:
         select:
           translation_key: modus
           options: [genommen, ausgelassen]
+    quelle:
+      example: Küche
+      selector:
+        text:
 rueckgaengig:
   fields:
     config_entry_id:
@@ -118,6 +126,14 @@ plan_senden:
       example: praxis@example.de
       selector:
         text:
+    protokoll_tage:
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 3650
+          mode: box
+          unit_of_measurement: Tage
 erinnerung_senden:
   fields:
     config_entry_id:
@@ -138,3 +154,18 @@ bestand_pruefen:
       selector:
         config_entry:
           integration: medikamentenplaner
+protokoll_abrufen:
+  fields:
+    config_entry_id:
+      required: true
+      selector:
+        config_entry:
+          integration: medikamentenplaner
+    tage:
+      default: 14
+      selector:
+        number:
+          min: 1
+          max: 3650
+          mode: box
+          unit_of_measurement: Tage

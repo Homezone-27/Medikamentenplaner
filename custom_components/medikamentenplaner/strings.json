@@ -33,6 +33,7 @@
           "medikamente": "💊 Medications (up to 10)",
           "zeiten": "🕗 Intake and reminder times",
           "benachrichtigung": "🔔 Reminders & notifications",
+          "protokoll": "📖 Intake log",
           "email": "✉️ E-mail (own SMTP settings)",
           "person": "👤 Person",
           "speichern": "✅ Done – close"
@@ -103,6 +104,18 @@
           "max_wiederholungen": "Maximum number of repeats",
           "nachbestellung_melden": "Report daily when a medication needs reordering",
           "nachbestell_uhrzeit": "Time of the reorder report"
+        }
+      },
+      "protokoll": {
+        "title": "Intake log",
+        "description": "Every confirmed dose is stored with its time and shown in the intake log card. The name of a device is set in the respective card (e.g. \"Kitchen\").",
+        "data": {
+          "quelle_speichern": "Also store how and by which user a dose was confirmed",
+          "protokoll_aufbewahren_tage": "Keep log for"
+        },
+        "data_description": {
+          "quelle_speichern": "Off = only time, medication and dose. Applies to new entries.",
+          "protokoll_aufbewahren_tage": "Older entries are deleted the next time a dose is checked off."
         }
       },
       "email": {
@@ -180,6 +193,10 @@
         "modus": {
           "name": "Mode",
           "description": "Taken reduces stock, skipped does not."
+        },
+        "quelle": {
+          "name": "Confirmed via",
+          "description": "Free text for the intake log, e.g. kitchen, NFC tag or voice assistant. Empty = dashboard or automation."
         }
       }
     },
@@ -198,6 +215,10 @@
         "modus": {
           "name": "Mode",
           "description": "Taken reduces stock, skipped does not."
+        },
+        "quelle": {
+          "name": "Confirmed via",
+          "description": "Free text for the intake log, e.g. kitchen, NFC tag or voice assistant. Empty = dashboard or automation."
         }
       }
     },
@@ -266,6 +287,10 @@
         "empfaenger": {
           "name": "Recipient",
           "description": "Empty = plan recipient or default recipient."
+        },
+        "protokoll_tage": {
+          "name": "Attach intake log",
+          "description": "Send the intakes of the last days as a second PDF (0 = no)."
         }
       }
     },
@@ -290,6 +315,20 @@
         "config_entry_id": {
           "name": "Person",
           "description": "Medication planner entry."
+        }
+      }
+    },
+    "protokoll_abrufen": {
+      "name": "Get intake log",
+      "description": "Returns when each dose was confirmed and how.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Medication planner entry."
+        },
+        "tage": {
+          "name": "Days",
+          "description": "How many days back, including today."
         }
       }
     }

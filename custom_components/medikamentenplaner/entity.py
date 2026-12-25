@@ -40,6 +40,11 @@ class MedEntity(Entity):
     def med_name(self) -> str:
         return str(self.med.get(M_NAME) or f"Platz {self.slot}")
 
+    @property
+    def _user_id(self) -> str | None:
+        """Benutzer, der die Entität gerade bedient (None bei Automationen)."""
+        return self._context.user_id if self._context else None
+
     def _base_attrs(self) -> dict[str, Any]:
         attrs: dict[str, Any] = {
             "medmgr_entry_id": self.manager.entry_id,

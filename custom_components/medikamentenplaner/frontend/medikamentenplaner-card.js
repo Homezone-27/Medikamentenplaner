@@ -2,12 +2,15 @@
  * type: custom:medikamentenplaner-card
  * config_entry: <Eintrag der Person>      (Pflicht, im visuellen Editor wählbar)
  * titel: "Medikamente"                     (optional)
- * ansichten: [plan, einnahme, bestand, auffuellen, email]
+ * ansichten: [plan, einnahme, verlauf, bestand, auffuellen, email]
+ * quelle: "Küche"                          (optional, Name im Protokoll unter "Bestätigt über")
+ * verlauf_tage: 14 · verlauf_offen: false · verlauf_ueber: quelle | benutzer | beides | aus
  */
 const MM_DOMAIN = "medikamentenplaner";
 const MM_VIEWS = {
   plan: "Medikamentenplan (Tabelle, antippen zum Abhaken)",
   einnahme: "Offene Einnahmen (große Knöpfe)",
+  verlauf: "Wann genommen? (Einnahme-Protokoll)",
   bestand: "Bestand & Reichweite",
   auffuellen: "Bestand auffüllen / korrigieren",
   email: "Plan per E-Mail senden",
@@ -15,11 +18,12 @@ const MM_VIEWS = {
 const MM_VIEW_TITLE = {
   plan: "Medikamentenplan",
   einnahme: "Offene Einnahmen",
+  verlauf: "Wann genommen?",
   bestand: "Bestand & Reichweite",
   auffuellen: "Medikamente auffüllen",
   email: "Plan per E-Mail",
 };
-const MM_VIEW_ICON = { plan: "📋", einnahme: "💊", bestand: "📦", auffuellen: "➕", email: "✉️" };
+const MM_VIEW_ICON = { plan: "📋", einnahme: "💊", verlauf: "🕒", bestand: "📦", auffuellen: "➕", email: "✉️" };
 const MM_ICON = {
   genommen: "✅",
   ausgelassen: "⏭️",
@@ -35,6 +39,13 @@ const MM_STATUS_TEXT = {
   ueberfaellig: "überfällig",
   spaeter: "später fällig",
 };
+
+const MM_UEBER = [
+  { value: "quelle", label: "Name der Karte / App / Automation" },
+  { value: "benutzer", label: "Angemeldeter Benutzer" },
+  { value: "beides", label: "Beides" },
+  { value: "aus", label: "Spalte ausblenden" },
+];
 
 const mmEsc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -82,8 +93,28 @@ class MedikamentenplanerCard extends HTMLElement {
         },
       });
     }
+    if (!this.fixedView || this.fixedView === "plan" || this.fixedView === "einnahme") {
+      schema.push({ name: "quelle", selector: { text: {} } });
+    }
+    if (!this.fixedView || this.fixedView === "verlauf") {
+      schema.push(
+        { name: "verlauf_ueber", selector: { select: { mode: "dropdown", options: MM_UEBER } } },
+        { name: "verlauf_offen", selector: { boolean: {} } }
+      );
+    }
+    if (!this.fixedView || this.fixedView === "verlauf" || this.fixedView === "email") {
+      schema.push({
+        name: "verlauf_tage",
+        selector: { number: { min: 1, max: 365, mode: "box", unit_of_measurement: "Tage" } },
+      });
+    }
     return {
       schema,
+      computeHelper: (s) =>
+        ({
+          quelle:
+            "Frei wählbar, z. B. „Küche“ oder „Handy“. Steht im Protokoll bei allem, was über diese Karte abgehakt wird. Leer = „Dashboard“.",
+        }[s.name]),
       computeLabel: (s) =>
         ({
           config_entry: "Person",
@@ -91,6 +122,10 @@ class MedikamentenplanerCard extends HTMLElement {
           kopfzeile: "Kopfzeile mit Titel anzeigen",
           ansichten: "Anzeigen",
           eingabe: "Auffüllen: Eingabe per",
+          quelle: "Name dieser Karte im Protokoll („Bestätigt über“)",
+          verlauf_ueber: "Protokoll: Spalte „Bestätigt über“",
+          verlauf_offen: "Protokoll: Tabelle immer aufgeklappt",
+          verlauf_tage: "Protokoll: Zeitraum",
         }[s.name]),
     };
   }
@@ -109,6 +144,9 @@ class MedikamentenplanerCard extends HTMLElement {
     if (fixed) this._config.ansichten = [fixed];
     this._sel = null;
     this._sig = null;
+    this._auf = !!this._config.verlauf_offen;
+    this._vKey = null;
+    this._verlauf = null;
     if (!this.shadowRoot) {
       this.attachShadow({ mode: "open" });
       this.shadowRoot.addEventListener("click", (ev) => this._onClick(ev));
@@ -159,6 +197,39 @@ class MedikamentenplanerCard extends HTMLElement {
     }
   }
 
+  _quelle() {
+    const quelle = String(this._config.quelle || "").trim();
+    return quelle ? { quelle } : {};
+  }
+
+  _tage() {
+    return Math.min(365, Math.max(1, Math.round(Number(this._config.verlauf_tage) || 14)));
+  }
+
+  // Tabelle nur laden, wenn sie sichtbar ist und sich etwas geändert hat
+  async _ladeVerlauf(d) {
+    const key = [d.medmgr_entry_id, this._tage(), d.tag, d.verlauf_stand].join("|");
+    if (key === this._vKey) return;
+    this._vKey = key;
+    let ergebnis;
+    try {
+      const antwort = await this._hass.callWS({
+        type: "call_service",
+        domain: MM_DOMAIN,
+        service: "protokoll_abrufen",
+        service_data: { config_entry_id: d.medmgr_entry_id, tage: this._tage() },
+        return_response: true,
+      });
+      ergebnis = antwort.response;
+    } catch (err) {
+      ergebnis = { fehler: err.message || String(err) };
+    }
+    if (key !== this._vKey) return;
+    this._verlauf = ergebnis;
+    this._sig = null;
+    this._render(false);
+  }
+
   _onClick(ev) {
     const el = ev.target.closest("[data-act]");
     if (!el) return;
@@ -173,11 +244,11 @@ class MedikamentenplanerCard extends HTMLElement {
         break;
       case "take":
         this._sel = null;
-        this._call("einnehmen", { platz, zeit, modus: "genommen" }, `${med?.name}: genommen`);
+        this._call("einnehmen", { platz, zeit, modus: "genommen", ...this._quelle() }, `${med?.name}: genommen`);
         break;
       case "skip":
         this._sel = null;
-        this._call("einnehmen", { platz, zeit, modus: "ausgelassen" }, `${med?.name}: ausgelassen`);
+        this._call("einnehmen", { platz, zeit, modus: "ausgelassen", ...this._quelle() }, `${med?.name}: ausgelassen`);
         break;
       case "undo":
         this._sel = null;
@@ -188,7 +259,11 @@ class MedikamentenplanerCard extends HTMLElement {
         this._render(true);
         break;
       case "all":
-        this._call("alle_einnehmen", { modus: "genommen" }, "Alle fälligen Dosen abgehakt");
+        this._call("alle_einnehmen", { modus: "genommen", ...this._quelle() }, "Alle fälligen Dosen abgehakt");
+        break;
+      case "verlauf":
+        this._auf = !this._auf;
+        this._render(true);
         break;
       case "minus":
         this._call("bestand_setzen", { platz, wert: Math.max(0, Number(med.bestand) - 1) });
@@ -202,7 +277,9 @@ class MedikamentenplanerCard extends HTMLElement {
       case "mail": {
         const inp = this.shadowRoot.querySelector("#mm-mail");
         const empfaenger = (inp?.value || "").trim();
-        this._call("plan_senden", empfaenger ? { empfaenger } : {}, "Medikationsplan wird gesendet …");
+        const daten = empfaenger ? { empfaenger } : {};
+        if (this._mitProtokoll) daten.protokoll_tage = this._tage();
+        this._call("plan_senden", daten, "Medikationsplan wird gesendet …");
         break;
       }
       default:
@@ -212,6 +289,7 @@ class MedikamentenplanerCard extends HTMLElement {
 
   _onChange(ev) {
     const el = ev.target;
+    if (el.id === "mm-prot") this._mitProtokoll = el.checked;
     if (el.dataset?.act === "stock" || el.dataset?.act === "slide") {
       const wert = Number(String(el.value).replace(",", "."));
       if (!Number.isNaN(wert) && wert >= 0) this._call("bestand_setzen", { platz: Number(el.dataset.platz), wert });
@@ -293,6 +371,7 @@ class MedikamentenplanerCard extends HTMLElement {
     }
     if (meds.length && views.includes("plan")) html += this._plan(meds, zeiten);
     if (meds.length && views.includes("einnahme")) html += this._einnahme(meds, zeiten);
+    if (views.includes("verlauf")) html += this._verlaufHtml(d);
     if (meds.length && views.includes("bestand")) html += this._bestand(meds);
     if (meds.length && views.includes("auffuellen")) html += this._auffuellen(meds);
     if (views.includes("email")) html += this._email(d);
@@ -360,6 +439,59 @@ class MedikamentenplanerCard extends HTMLElement {
     return h + `</div>`;
   }
 
+  _verlaufHtml(d) {
+    const t = d.letzte_bestaetigung ? new Date(d.letzte_bestaetigung) : null;
+    const zuletzt = t
+      ? `Zuletzt bestätigt: ${t.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })} ${t.toLocaleTimeString(
+          "de-DE",
+          { hour: "2-digit", minute: "2-digit" }
+        )} Uhr`
+      : "Noch keine Einnahme gespeichert";
+    let h = `<div class="sec"><div class="sec-t">Wann genommen?</div>`;
+    if (!this._config.verlauf_offen) {
+      h += `<button class="klapp" data-act="verlauf" aria-expanded="${this._auf}"><span class="grow">${zuletzt}</span><span>${
+        this._auf ? "zuklappen ▲" : "Tabelle ▼"
+      }</span></button>`;
+    }
+    if (!this._auf) return h + `</div>`;
+    this._ladeVerlauf(d);
+    const v = this._verlauf;
+    if (!v) return h + `<div class="muted">Wird geladen …</div></div>`;
+    if (v.fehler) return h + `<div class="warn">Protokoll nicht verfügbar: ${mmEsc(v.fehler)}</div></div>`;
+    if (!v.gruppen.length) return h + `<div class="muted">Keine Einnahmen in den letzten ${this._tage()} Tagen.</div></div>`;
+    const art = this._config.verlauf_ueber || "quelle";
+    const ueber = (g) =>
+      (art === "beides" ? [g.quelle, g.benutzer] : [art === "benutzer" ? g.benutzer : g.quelle])
+        .filter(Boolean)
+        .map(mmEsc)
+        .join("<br>") || "–";
+    const spalten = art === "aus" ? 2 : 3;
+    h += `<table class="plan log"><tr><th class="l">Uhrzeit</th><th class="l">Medikamente</th>${
+      spalten === 3 ? `<th class="l">${art === "benutzer" ? "Von" : "Über"}</th>` : ""
+    }</tr>`;
+    let tag = "";
+    v.gruppen.forEach((g) => {
+      if (g.tag !== tag) {
+        tag = g.tag;
+        const datum = new Date(`${tag}T12:00:00`).toLocaleDateString("de-DE", {
+          weekday: "short",
+          day: "2-digit",
+          month: "2-digit",
+        });
+        h += `<tr class="tag"><td class="l" colspan="${spalten}"><b>${datum}</b></td></tr>`;
+      }
+      h += `<tr><td class="l uhr">${mmEsc(g.uhrzeit)}<div class="tiny">${mmEsc(g.einnahme_label)}</div></td><td class="l">${
+        g.aktion === "ausgelassen" ? '<div class="warn">ausgelassen</div>' : ""
+      }${g.medikamente
+        .map((m) => `${mmEsc(m.name)} <span class="muted">${mmEsc(m.dosis_text)} ${mmEsc(m.einheit)}</span>`)
+        .join("<br>")}</td>${spalten === 3 ? `<td class="l">${ueber(g)}</td>` : ""}</tr>`;
+    });
+    return (
+      h +
+      `</table><div class="tiny legend">Letzte ${this._tage()} Tage · Uhrzeit der Bestätigung · (+1) = nach Mitternacht · nicht bestätigte Einnahmen erscheinen nicht</div></div>`
+    );
+  }
+
   _bestand(meds) {
     let h = `<div class="sec"><div class="sec-t">Bestand & Reichweite</div><table class="plan"><tr><th class="l">Medikament</th><th>Bestand</th><th>pro Tag</th><th>Reicht</th><th>Leer am</th></tr>`;
     meds.forEach((m) => {
@@ -421,7 +553,10 @@ class MedikamentenplanerCard extends HTMLElement {
     }
     return `<div class="sec"><div class="sec-t">Plan per E-Mail senden</div><div class="row">
       <input id="mm-mail" class="grow mail" type="email" placeholder="Empfänger" value="${mmEsc(d.plan_empfaenger || "")}">
-      <button class="ok" data-act="mail">📄 Senden</button></div></div>`;
+      <button class="ok" data-act="mail">📄 Senden</button></div>
+      <label class="tiny check"><input id="mm-prot" type="checkbox"${
+        this._mitProtokoll ? " checked" : ""
+      }> Einnahme-Protokoll der letzten ${this._tage()} Tage anhängen</label></div>`;
   }
 
   _style() {
@@ -460,6 +595,12 @@ class MedikamentenplanerCard extends HTMLElement {
       button.x{background:transparent;box-shadow:none}
       button.wide{width:100%;padding:10px}
       input.num{width:64px;padding:6px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);text-align:center;font:inherit}
+      button.klapp{display:flex;width:100%;gap:8px;text-align:left;padding:10px 12px;background:var(--secondary-background-color);box-shadow:none}
+      .log{margin-top:8px}
+      .log td{vertical-align:top}
+      .log .uhr{white-space:nowrap}
+      .log .tag td{background:var(--secondary-background-color)}
+      .check{display:flex;align-items:center;gap:6px;cursor:pointer}
       .srow{flex-direction:column;align-items:stretch;gap:4px}
       .stop{display:flex;align-items:center;gap:6px}
       .sval{font-size:1.25em;font-weight:600;font-variant-numeric:tabular-nums}
@@ -486,6 +627,7 @@ const MM_CARDS = [
   ...[
     ["plan", "Medikamentenplaner – Medikamentenplan", "Tabelle aller Medikamente, Feld antippen zum Abhaken"],
     ["einnahme", "Medikamentenplaner – Offene Einnahmen", "Nur fällige Dosen mit großen Knöpfen (z. B. fürs Küchen-Tablet)"],
+    ["verlauf", "Medikamentenplaner – Wann genommen?", "Aufklappbares Einnahme-Protokoll mit Uhrzeit und „Bestätigt über“"],
     ["bestand", "Medikamentenplaner – Bestand & Reichweite", "Bestand, Tagesmenge, Reichweite und Leer-Datum"],
     ["auffuellen", "Medikamentenplaner – Medikamente auffüllen", "Bestand korrigieren und Packungen hinzufügen"],
     ["email", "Medikamentenplaner – Plan per E-Mail", "Medikationsplan als PDF versenden"],

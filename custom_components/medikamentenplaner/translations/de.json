@@ -33,6 +33,7 @@
           "medikamente": "💊 Medikamente (bis zu 10)",
           "zeiten": "🕗 Einnahme- und Erinnerungszeiten",
           "benachrichtigung": "🔔 Erinnerungen & Benachrichtigungen",
+          "protokoll": "📖 Einnahme-Protokoll",
           "email": "✉️ E-Mail-Versand (eigene SMTP-Daten)",
           "person": "👤 Person",
           "speichern": "✅ Fertig – schließen"
@@ -103,6 +104,18 @@
           "max_wiederholungen": "Höchstens so viele Wiederholungen",
           "nachbestellung_melden": "Täglich melden, wenn ein Medikament nachbestellt werden muss",
           "nachbestell_uhrzeit": "Uhrzeit der Nachbestell-Meldung"
+        }
+      },
+      "protokoll": {
+        "title": "Einnahme-Protokoll",
+        "description": "Jede bestätigte Dosis wird mit Uhrzeit gespeichert und in der Karte „Wann genommen?“ angezeigt. Wie ein Gerät dort heißt, stellst du in der jeweiligen Karte ein (z. B. „Küche“).",
+        "data": {
+          "quelle_speichern": "Mitspeichern, worüber und von welchem Benutzer bestätigt wurde",
+          "protokoll_aufbewahren_tage": "Protokoll aufbewahren"
+        },
+        "data_description": {
+          "quelle_speichern": "Aus = nur Uhrzeit, Medikament und Dosis. Gilt für neue Einträge.",
+          "protokoll_aufbewahren_tage": "Ältere Einträge werden beim nächsten Abhaken gelöscht."
         }
       },
       "email": {
@@ -180,6 +193,10 @@
         "modus": {
           "name": "Modus",
           "description": "Genommen verringert den Bestand, ausgelassen nicht."
+        },
+        "quelle": {
+          "name": "Bestätigt über",
+          "description": "Freier Text fürs Einnahme-Protokoll, z. B. Küche, NFC-Tag oder Sprachassistent. Leer = Dashboard bzw. Automation."
         }
       }
     },
@@ -198,6 +215,10 @@
         "modus": {
           "name": "Modus",
           "description": "Genommen verringert den Bestand, ausgelassen nicht."
+        },
+        "quelle": {
+          "name": "Bestätigt über",
+          "description": "Freier Text fürs Einnahme-Protokoll, z. B. Küche, NFC-Tag oder Sprachassistent. Leer = Dashboard bzw. Automation."
         }
       }
     },
@@ -266,6 +287,10 @@
         "empfaenger": {
           "name": "Empfänger",
           "description": "Leer = Plan-Empfänger bzw. Standard-Empfänger."
+        },
+        "protokoll_tage": {
+          "name": "Einnahme-Protokoll anhängen",
+          "description": "Einnahmen der letzten Tage als zweites PDF mitsenden (0 = nein)."
         }
       }
     },
@@ -290,6 +315,20 @@
         "config_entry_id": {
           "name": "Person",
           "description": "Eintrag des Medikamentenplaners."
+        }
+      }
+    },
+    "protokoll_abrufen": {
+      "name": "Einnahme-Protokoll abrufen",
+      "description": "Gibt zurück, wann welche Dosis worüber bestätigt wurde.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Person",
+          "description": "Eintrag des Medikamentenplaners."
+        },
+        "tage": {
+          "name": "Tage",
+          "description": "Wie viele Tage zurück, heute eingeschlossen."
         }
       }
     }

@@ -81,6 +81,10 @@ CONF_MAX_WIEDERHOLUNGEN = "max_wiederholungen"
 CONF_NACHBESTELLUNG = "nachbestellung_melden"
 CONF_NACHBESTELL_ZEIT = "nachbestell_uhrzeit"
 
+# ---- Optionen: Einnahme-Protokoll ----
+CONF_QUELLE_SPEICHERN = "quelle_speichern"
+CONF_PROTOKOLL_AUFBEWAHREN = "protokoll_aufbewahren_tage"
+
 # ---- Optionen: E-Mail ----
 CONF_EMAIL_AKTIV = "email_aktiv"
 CONF_SMTP_SERVER = "smtp_server"
@@ -111,6 +115,8 @@ DEFAULT_OPTIONS = {
     CONF_MAX_WIEDERHOLUNGEN: 3,
     CONF_NACHBESTELLUNG: True,
     CONF_NACHBESTELL_ZEIT: "09:00:00",
+    CONF_QUELLE_SPEICHERN: True,
+    CONF_PROTOKOLL_AUFBEWAHREN: 365,
     CONF_EMAIL_AKTIV: False,
     CONF_SMTP_SERVER: "",
     CONF_SMTP_PORT: 587,
@@ -134,6 +140,13 @@ DEFAULT_MED = {
     M_PACKUNG: 0,
     M_WARNSCHWELLE: 14,
 }
+
+# "Bestätigt über", wenn nichts angegeben ist
+QUELLE_DASHBOARD = "Dashboard"  # Karte ohne eigenen Namen oder Dienst eines Benutzers
+QUELLE_APP = "App"  # Knopf in der Push-Nachricht
+QUELLE_TASTE = "Taste"  # Button-Entität
+QUELLE_AUTOMATION = "Automation"  # Dienst ohne Benutzer
+MAX_QUELLE = 40
 
 EVENT_REMINDER = f"{DOMAIN}_erinnerung"
 EVENT_DOSE = f"{DOMAIN}_einnahme"

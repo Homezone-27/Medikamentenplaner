@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import smtplib
 import ssl
+from datetime import date
 from email.message import EmailMessage
 from email.utils import formataddr, make_msgid
 from html import escape
@@ -325,4 +326,73 @@ def plan_pdf(person: str, geb: str, stand: str, meds: dict[int, dict[str, Any]])
         pdf.pages[idx].append(
             f"BT 0.50 g /F1 8.0 Tf {margin:.1f} 24.0 Td ({_pdf_str('Erstellt mit Home Assistant · Medikamentenplaner · Seite ' + str(idx + 1) + '/' + str(len(pdf.pages)))}) Tj ET"
         )
+    return pdf.build()
+
+
+def protokoll_pdf(
+    person: str, geb: str, zeitraum: str, gruppen: list[dict[str, Any]], mit_quelle: bool = True
+) -> bytes:
+    """Tabelle der bestätigten Einnahmen. gruppen: Ergebnis von logic.protokoll_gruppen."""
+    pdf = _Pdf()
+    margin = 40.0
+    size, line_h = 10.0, 13.0
+    kopf = ["Datum", "Tageszeit", "Uhrzeit", "Medikamente", "Status"]
+    widths = [90, 75, 110, 407, 80]
+    if mit_quelle:
+        kopf.append("Bestätigt über")
+        widths = [90, 75, 110, 287, 80, 120]
+
+    def header() -> float:
+        pdf.text(margin, 52, "Einnahme-Protokoll", 20, bold=True)
+        info = f"für {person}" + (f"   ·   geb. {geb}" if geb else "") + f"   ·   {zeitraum}"
+        pdf.text(margin, 74, info, 11)
+        x = margin
+        for w, h in zip(widths, kopf):
+            pdf.rect(x, 92.0, w, 22, fill=0.91)
+            pdf.text(x + 5, 107.0, h, size, bold=True)
+            x += w
+        return 114.0
+
+    y = header()
+    vorher = None
+    for g in gruppen:
+        meds: list[str] = []
+        for m in g["medikamente"]:
+            meds += _wrap(f"{m['name']}: {m['dosis_text']} {m['einheit']}".strip(), widths[3] - 10, size)
+        jahr, monat, tag = g["tag"].split("-")
+        wtag = WOCHENTAGE[date.fromisoformat(g["tag"]).weekday()].capitalize()
+        h = max(len(meds), 1) * line_h + 10
+        neue_seite = y + h > pdf.H - 60
+        if neue_seite:
+            pdf.new_page()
+            y = header()
+        zellen = [
+            [f"{wtag} {tag}.{monat}.{jahr}"] if g["tag"] != vorher or neue_seite else [""],
+            [ZEIT_LABEL.get(g["einnahme"], g["einnahme"])],
+            [g["uhrzeit"]],
+            meds,
+            [g["aktion"]],
+        ]
+        if mit_quelle:
+            zellen.append(_wrap(g["quelle"] or "–", widths[5] - 10, size))
+            h2 = len(zellen[5]) * line_h + 10
+            h = max(h, h2)
+        vorher = g["tag"]
+        x = margin
+        for i, (lines, w) in enumerate(zip(zellen, widths)):
+            pdf.rect(x, y, w, h)
+            for n, line in enumerate(lines):
+                pdf.text(x + 5, y + 17 + n * line_h, line, size, bold=i in (0, 2) or g["aktion"] == "ausgelassen" and i == 4)
+            x += w
+        y += h
+    if not gruppen:
+        pdf.text(margin + 5, y + 20, "Keine Einnahmen in diesem Zeitraum gespeichert.", size)
+    hinweis = (
+        "Uhrzeit = Zeitpunkt der Bestätigung in Home Assistant, (+1) = nach Mitternacht. "
+        "Nicht bestätigte Einnahmen erscheinen nicht."
+    )
+    for idx, seite in enumerate(pdf.pages):
+        fuss = f"Erstellt mit Home Assistant · Medikamentenplaner · Seite {idx + 1}/{len(pdf.pages)}"
+        seite.append(f"BT 0.50 g /F1 8.0 Tf {margin:.1f} 36.0 Td ({_pdf_str(hinweis)}) Tj ET")
+        seite.append(f"BT 0.50 g /F1 8.0 Tf {margin:.1f} 24.0 Td ({_pdf_str(fuss)}) Tj ET")
     return pdf.build()

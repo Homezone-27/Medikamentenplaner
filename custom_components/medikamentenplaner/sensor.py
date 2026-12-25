@@ -49,7 +49,7 @@ class OverviewSensor(MedEntity, SensorEntity):
     _attr_name = "Übersicht"
     _attr_native_unit_of_measurement = "offen"
     _unrecorded_attributes = frozenset(
-        {"zeiten", "medikamente", "offen", "ueberfaellig", "naechste_medikamente", "plan_empfaenger"}
+        {"zeiten", "medikamente", "offen", "ueberfaellig", "naechste_medikamente", "plan_empfaenger", "verlauf_stand"}
     )
 
     def __init__(self, manager) -> None:

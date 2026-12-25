@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import MedConfigEntry
-from .const import CONF_EMAIL_AKTIV, M_PACKUNG
+from .const import CONF_EMAIL_AKTIV, M_PACKUNG, QUELLE_TASTE
 from .entity import MedEntity
 
 
@@ -38,7 +38,7 @@ class TakeButton(MedEntity, ButtonEntity):
         return f"{self.med_name} einnehmen"
 
     async def async_press(self) -> None:
-        await self.manager.async_take(self.slot)
+        await self.manager.async_take(self.slot, quelle=QUELLE_TASTE, user_id=self._user_id)
 
 
 class RefillButton(MedEntity, ButtonEntity):
@@ -63,7 +63,7 @@ class TakeAllButton(MedEntity, ButtonEntity):
         super().__init__(manager, "alle_einnehmen")
 
     async def async_press(self) -> None:
-        await self.manager.async_take_all(None)
+        await self.manager.async_take_all(None, quelle=QUELLE_TASTE, user_id=self._user_id)
 
 
 class SendPlanButton(MedEntity, ButtonEntity):

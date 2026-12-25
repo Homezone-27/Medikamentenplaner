@@ -219,3 +219,72 @@ def open_items(
             if dose_status(med, zeit, now, opts, entries, slot) in want:
                 out.append((slot, zeit, med))
     return out
+
+
+# --------------------------------------------------------------------------- Einnahme-Protokoll
+
+
+def protokoll(verlauf: list[dict[str, Any]], opts: dict[str, Any]) -> list[dict[str, Any]]:
+    """Gültige Einnahmen, älteste zuerst. Rückgängig gemachte Haken fallen heraus."""
+    out: list[dict[str, Any]] = []
+    for item in verlauf:
+        try:
+            zeitpunkt = datetime.fromisoformat(item["zeitpunkt"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        tag = day_id(zeitpunkt, opts)
+        aktion = item.get("aktion")
+        if aktion == "rueckgaengig":
+            for i in range(len(out) - 1, -1, -1):
+                alt = out[i]
+                if (alt["platz"], alt["einnahme"], alt["tag"]) == (item.get("platz"), item.get("einnahme"), tag):
+                    out.pop(i)
+                    break
+            continue
+        if aktion not in (ST_GENOMMEN, ST_AUSGELASSEN):
+            continue
+        out.append(
+            {
+                "zeitpunkt": item["zeitpunkt"],
+                "tag": tag,
+                "platz": item.get("platz"),
+                "name": str(item.get("name") or ""),
+                "einnahme": str(item.get("einnahme") or ""),
+                "dosis": float(item.get("dosis") or 0),
+                "einheit": str(item.get("einheit") or ""),
+                "aktion": aktion,
+                "quelle": str(item.get("quelle") or ""),
+                "benutzer": str(item.get("benutzer") or ""),
+            }
+        )
+    return out
+
+
+def protokoll_gruppen(einnahmen: list[dict[str, Any]], minuten: int = 5) -> list[dict[str, Any]]:
+    """Fasst Einnahmen zusammen, die kurz nacheinander auf demselben Weg bestätigt wurden."""
+    gruppen: list[dict[str, Any]] = []
+    for e in einnahmen:
+        zeitpunkt = datetime.fromisoformat(e["zeitpunkt"])
+        kopf = {k: e[k] for k in ("tag", "einnahme", "aktion", "quelle", "benutzer")}
+        for g in reversed(gruppen):
+            if zeitpunkt - g["_von"] > timedelta(minutes=minuten):
+                continue
+            if all(g[k] == v for k, v in kopf.items()):
+                break
+        else:
+            g = {**kopf, "_von": zeitpunkt, "_bis": zeitpunkt, "medikamente": []}
+            gruppen.append(g)
+        g["_bis"] = max(g["_bis"], zeitpunkt)
+        g["medikamente"].append(
+            {"platz": e["platz"], "name": e["name"], "dosis_text": fmt_dose(e["dosis"]), "einheit": e["einheit"]}
+        )
+    for g in gruppen:
+        von, bis = g.pop("_von"), g.pop("_bis")
+        text = f"{von:%H:%M}"
+        if f"{bis:%H:%M}" != text:
+            text += f"–{bis:%H:%M}"
+        if von.date().isoformat() > g["tag"]:
+            text += " (+1)"
+        g["uhrzeit"] = text
+        g["medikamente"].sort(key=lambda m: m["platz"] or 0)
+    return gruppen
