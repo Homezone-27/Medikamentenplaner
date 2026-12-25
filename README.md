@@ -115,6 +115,8 @@ Jede Bestätigung wird mit Uhrzeit gespeichert. Die Spalte **„Bestätigt über
 | Button-Entität | „Taste“ |
 | eigene Automation / Skript | der Text aus dem Dienst-Feld `quelle`, z. B. „NFC-Tag“. Leer = „Automation“ (bzw. „Dashboard“, wenn ein Benutzer den Dienst auslöst) |
 
+<p align="center"><img src="docs/screenshots/10_wann_genommen.png" width="420" alt="Karte „Wann genommen?“ mit aufgeklapptem Einnahme-Protokoll (Beispieldaten)"><br><sub>Karte „Wann genommen?“ – aufgeklappt</sub></p>
+
 Einstellungen der Karte:
 
 - **Spalte „Bestätigt über“**: Name, angemeldeter Benutzer, beides oder ausblenden
